@@ -523,6 +523,24 @@ API_BENCHMARKS: Final[tuple[ApiBenchmark, ...]] = (
         "names neither its user simulator nor its scenarios, so its 80.36 is not like-for-like (README)",
     ),
     ApiBenchmark(
+        "mcp-atlas",
+        "MCP-Atlas",
+        "Tool use",
+        "mcp-atlas",
+        "percent",
+        {"slayer": "slayer1b-1.08", "bielik": "bielik-11b-v3.1"},
+        {"slayer": "4096-token context", "bielik": "own vLLM (RTX 5090, bf16), bielik-tools parser"},
+        32.57,
+        pr=371,
+        caveat="the results come from PR #371, still in review: a reduced, self-hosted run, not a leaderboard result",
+        null_reasons={"slayer": NO_TOOL_CALLS},
+        not_run={"lfm3": "not run: the card publishes no harness commit, judge or subset (README)"},
+        note="only the 20 MCP servers that need no keys were available (16 of 36 are key-gated), so 30 of 500 tasks "
+        "have all their tools; claims were scored by MiMo v2.6 Pro instead of the harness default "
+        "gemini-3.1-pro-preview, and the run used a custom system prompt. The card's 32.57 is not like-for-like "
+        "(README, Deviations)",
+    ),
+    ApiBenchmark(
         "terminal-bench-2-1",
         "Terminal-Bench 2.1",
         "Agentic coding",

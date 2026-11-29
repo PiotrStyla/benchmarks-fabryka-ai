@@ -178,6 +178,20 @@ Source: [`research/api-benchmarks/toolsandbox/`](../../research/api-benchmarks/t
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template, temperature 0, Claude Haiku 5.5 user simulator | 45.2 ± 3.7 | 808 |
 | LFM3-1.7B | not run | not run: not run yet | |
 
+### MCP-Atlas
+
+Source: [`research/api-benchmarks/mcp-atlas/`](../../research/api-benchmarks/mcp-atlas/README.md) (in review, PR #371). LFM3-1.7B card: 32.57.
+
+**Requires verification:** the results come from PR #371, still in review: a reduced, self-hosted run, not a leaderboard result.
+
+**Note:** only the 20 MCP servers that need no keys were available (16 of 36 are key-gated), so 30 of 500 tasks have all their tools; claims were scored by MiMo v2.6 Pro instead of the harness default gemini-3.1-pro-preview, and the run used a custom system prompt. The card's 32.57 is not like-for-like (README, Deviations).
+
+| model | how it ran | value | n |
+|---|---|---:|---:|
+| Slayer 1B 1.08 | 4096-token context | null: base model without a chat template or a tool-call format, so the agent cannot drive it | |
+| Bielik 11B v3.1 Instruct | own vLLM (RTX 5090, bf16), bielik-tools parser | 0.6 ± 0.3* | 500 |
+| LFM3 | not run | | |
+
 ## Agentic coding
 
 ### Terminal-Bench 2.1
