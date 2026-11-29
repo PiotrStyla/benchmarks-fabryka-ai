@@ -1,85 +1,153 @@
-#!/usr/bin/env python3
-"""Aggregate MCP-Atlas results from per-task JSONL outputs."""
+"""MCP-Atlas scoring output -> results/<model-id>.json and results/<model-id>.jsonl.gz.
 
-from __future__ import annotations
+The format of both files is described in research/METHODOLOGY.md. The scoring output comes from
+services/scoring/score_claims.py in the pinned MCP-Atlas checkout; run.sh calls that script first and then
+this one.
+
+Usage:
+    python summarize.py <run-dir> <results/model-id> [--limit N]
+
+<run-dir> holds scored_<model>.csv and coverage_stats_<model>_combined.json. With --limit the summary is
+written to <run-dir>/<model>-limit<N>.* instead of results/, so a smoke test never replaces a published
+result (same rule as research/api-benchmarks/ifeval/).
+"""
 
 import argparse
+import csv
+import datetime
 import gzip
 import json
 import math
+import pathlib
 import sys
-from pathlib import Path
+
+BENCHMARK = "MCP-Atlas"
+MAIN_METRIC = "pass_rate_0.75"  # pass = claim coverage >= 0.75, see README "Metric"
+COVERAGE_PASS = 0.75
+HARNESS = (
+    "https://github.com/scaleapi/mcp-atlas @ f8c0e6e8adf0b76a70cc706ad0bb9f96252728eb "
+    "(agent harness + services/scoring; sandbox image ghcr.io/scaleapi/mcp-atlas:1.2.8)"
+)
+DATA = "https://huggingface.co/datasets/ScaleAI/MCP-Atlas @ 8c563b55d7c967755f474299848049834d624617"
+MAX_OUTPUT_CHARS = 20000  # keeps results/<model>.jsonl.gz below the 10 MB repository limit
+MAX_PROMPT_CHARS = 4000
 
 
-def load_results(path: Path) -> list[dict]:
-    with gzip.open(path, "rt", encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
+def find_one(directory: pathlib.Path, pattern: str) -> pathlib.Path:
+    matches = sorted(directory.glob(pattern), key=lambda path: path.stat().st_mtime)
+    if not matches:
+        sys.exit(f"summarize.py: no {pattern} in {directory}")
+    return matches[-1]
 
 
-def summarize(tasks: list[dict]) -> dict:
-    n = len(tasks)
-    if n == 0:
-        return {"n": 0, "pass_at_075": None, "stderr": None}
+def read_run_config(run_dir: pathlib.Path) -> dict:
+    for candidate in (run_dir / "run_config.json", run_dir.parent / "run_config.json"):
+        if candidate.is_file():
+            return json.loads(candidate.read_text(encoding="utf-8"))
+    return {}
 
-    passed = sum(1 for t in tasks if t.get("score", 0) >= 0.75)
-    p = passed / n
-    stderr = math.sqrt(p * (1 - p) / n) if n > 1 else 0.0
 
-    coverages = [t.get("coverage", 0.0) for t in tasks if "coverage" in t]
-    mean_coverage = sum(coverages) / len(coverages) if coverages else None
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_dir", help="directory with scored_*.csv and coverage_stats_*_combined.json")
+    parser.add_argument("target", help="path prefix of the result, e.g. results/slayer1b-1.08")
+    parser.add_argument("--limit", type=int, default=None, help="smoke run of N tasks; writes next to the run")
+    args = parser.parse_args()
 
-    passed_050 = sum(1 for t in tasks if t.get("score", 0) >= 0.50)
-    pass_at_050 = passed_050 / n if n else None
+    run_dir = pathlib.Path(args.run_dir)
+    stats_path = find_one(run_dir, "coverage_stats_*_combined.json")
+    scored_path = find_one(run_dir, "scored_*.csv")
 
-    return {
-        "n": n,
-        "pass_at_075": round(p * 100, 2),
-        "stderr": round(stderr * 100, 2),
-        "pass_at_050": round(pass_at_050 * 100, 2) if pass_at_050 is not None else None,
-        "mean_coverage": round(mean_coverage * 100, 2) if mean_coverage is not None else None,
+    combined = json.loads(stats_path.read_text(encoding="utf-8"))
+    if "all" not in combined:
+        sys.exit(f"summarize.py: no 'all' split in {stats_path}")
+    stats = combined["all"]
+    model = stats.get("model_name") or scored_path.stem.removeprefix("scored_")
+
+    target = pathlib.Path(args.target)
+    if args.limit:
+        target = run_dir / f"{model}-limit{args.limit}"
+        print(f"summarize.py: --limit {args.limit}, writing to {target}.* (not results/)")
+
+    total = int(stats["total_tasks"])
+    valid = int(stats["valid_responses"])
+    pass_rate = stats[MAIN_METRIC]
+    if pass_rate is None or valid == 0:
+        sys.exit(f"summarize.py: no valid scored responses in {scored_path}")
+    p = pass_rate / 100.0
+    stderr = round(100 * math.sqrt(p * (1 - p) / valid), 2)
+
+    run_config = read_run_config(run_dir)
+    date = datetime.date.fromtimestamp(scored_path.stat().st_mtime).isoformat()
+    for marker in (run_dir / "run_started", run_dir.parent / "run_started"):
+        if marker.is_file():
+            date = marker.read_text(encoding="utf-8").strip()
+            break
+    result = {
+        "benchmark": BENCHMARK,
+        "model": model,
+        "metric": MAIN_METRIC,
+        "score": round(pass_rate, 2),
+        "stderr": stderr,
+        "n": valid,
+        "date": date,
+        "harness": HARNESS,
+        "data": DATA,
+        "settings": {
+            "coverage_threshold": COVERAGE_PASS,
+            "max_turns": run_config.get("max_turns"),
+            "max_tool_calls": run_config.get("max_tool_calls"),
+            "tool_output_cap": run_config.get("tool_output_cap"),
+            "context_window_management": run_config.get("context_window_management"),
+            "concurrency": run_config.get("concurrency"),
+            "judge": stats.get("evaluator_model"),
+        },
+        "other_metrics": {
+            "pass_rate_0.50": stats.get("pass_rate_0.50"),
+            "mean_coverage": stats.get("mean_coverage"),
+            "total_tasks": total,
+            "valid_responses": valid,
+            "empty_or_error": stats.get("empty_or_error"),
+            "tasks_with_scraping_errors": stats.get("tasks_with_scraping_errors"),
+        },
+        "deviations": "see README.md, Deviations",
     }
+    if valid != total:
+        result["other_metrics"]["valid_fraction"] = round(valid / total, 4)
 
+    target.parent.mkdir(parents=True, exist_ok=True)
+    pathlib.Path(f"{target}.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="MCP-Atlas result summarizer")
-    ap.add_argument("--base-url", help="MCP-Atlas harness endpoint (not yet wired to official client)")
-    ap.add_argument("--model", help="model id label")
-    ap.add_argument("--servers", default="20/36", help="available MCP servers")
-    ap.add_argument("--turn-limit", type=int, default=64)
-    ap.add_argument("--thinking", default="off")
-    ap.add_argument("--judge", default="MiMo 2.6 Pro")
-    ap.add_argument("--limit", type=int, default=0, help="run only first N tasks (smoke test)")
-    ap.add_argument("--out", help="output jsonl.gz path")
-    ap.add_argument("results_file", nargs="?", help="existing results/<model>.jsonl.gz to summarize")
-    args = ap.parse_args()
-
-    if args.results_file:
-        path = Path(args.results_file)
-        if not path.exists():
-            print(f"results file not found: {path}", file=sys.stderr)
-            return 1
-        tasks = load_results(path)
-        s = summarize(tasks)
-        print(json.dumps({
-            "model": args.model,
-            "benchmark": "mcp-atlas",
-            "servers": args.servers,
-            "turn_limit": args.turn_limit,
-            "thinking": args.thinking,
-            "judge": args.judge,
-            **s,
-        }, indent=2, ensure_ascii=False))
-        return 0
-
-    if not args.out or not args.base_url:
-        print("Either provide RESULTS_FILE to summarize, or --base-url + --out to run.", file=sys.stderr)
-        return 2
-
-    print("No official harness client pinned yet — replace this block with the scaleapi/mcp-atlas client.",
-file=sys.stderr)
-    print(f"Would run {args.model} against {args.base_url}, limit={args.limit}, write to {args.out}", file=sys.stderr)
-    return 0
+    try:  # csv.field_size_limit takes a C long; sys.maxsize overflows it on Windows
+        csv.field_size_limit(sys.maxsize)
+    except OverflowError:
+        csv.field_size_limit(2**31 - 1)
+    with scored_path.open(newline="", encoding="utf-8") as f, gzip.open(f"{target}.jsonl.gz", "wt", encoding="utf-8") as out:
+        rows = 0
+        for row in csv.DictReader(f):
+            task_id = (row.get("TASK") or row.get("task_id") or "").strip()
+            raw_score = row.get("coverage_score", "")
+            coverage = float(raw_score) if raw_score not in ("", "nan", "NaN") else None
+            output = row.get("response") or ""
+            if len(output) > MAX_OUTPUT_CHARS:
+                output = output[:MAX_OUTPUT_CHARS] + "\n[TRUNCATED]"
+            out.write(
+                json.dumps(
+                    {
+                        "task_id": task_id,
+                        "score": None if coverage is None else int(coverage >= COVERAGE_PASS),
+                        "coverage_score": coverage,
+                        "prompt": (row.get("PROMPT") or "")[:MAX_PROMPT_CHARS],
+                        "output": output,
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+            rows += 1
+    print(f"summarize.py: wrote {target}.json and {target}.jsonl.gz ({rows} rows)")
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
