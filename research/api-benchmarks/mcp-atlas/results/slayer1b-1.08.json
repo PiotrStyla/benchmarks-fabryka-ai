@@ -1,0 +1,14 @@
+{
+  "benchmark": "MCP-Atlas",
+  "model": "slayer1b-1.08",
+  "metric": "pass_rate_0.75",
+  "score": null,
+  "stderr": null,
+  "n": 0,
+  "date": "2026-11-23",
+  "harness": "https://github.com/scaleapi/mcp-atlas @ f8c0e6e8adf0b76a70cc706ad0bb9f96252728eb (sandbox ghcr.io/scaleapi/mcp-atlas:1.2.8)",
+  "data": "https://huggingface.co/datasets/ScaleAI/MCP-Atlas @ 8c563b55d7c967755f474299848049834d624617",
+  "settings": {"coverage_threshold": 0.75},
+  "other_metrics": {},
+  "deviations": "Slayer 1B 1.08 is a base model without a chat template or tool calling and a 4096-token context; its tokenizer has no chat template and config.json has no model_type, so standard serving stacks (and the MCP-Atlas harness) cannot load it, and the instruct repository has no weights. It cannot run MCP-Atlas. See README.md, Deviations."
+}
