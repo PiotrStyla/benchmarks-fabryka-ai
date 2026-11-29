@@ -77,19 +77,23 @@ async def attempt_question(client, question, args):
     if "o1" not in args.model:
         params["temperature"] = args.temperature
         params["top_p"] = args.top_p
+    if args.reasoning_effort:
+        params["reasoning_effort"] = args.reasoning_effort
 
     retries = 0
     delay = BACKOFF_START_S
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             response = await client.chat.completions.create(**params)
-            content = response.choices[0].message.content
+            message = response.choices[0].message
+            content = message.content
+            reasoning = getattr(message, "reasoning", None) or getattr(message, "reasoning_content", None) or ""
             tokens = json.loads(response.usage.model_dump_json())
             if content is None:
                 raise ValueError("empty content")
             if retries:
                 print(f"retries {question.get('id','?')}: {retries}")
-            return question["id"], content, tokens, retries
+            return question["id"], content, tokens, retries, len(reasoning)
         except Exception as e:
             if attempt < MAX_ATTEMPTS and _is_retryable(e):
                 retries += 1
@@ -126,6 +130,8 @@ def main():
     parser.add_argument("--max_completion_tokens", type=int, default=8192)
     parser.add_argument("--temperature", type=float, default=0.6)
     parser.add_argument("--top_p", type=float, default=0.95)
+    parser.add_argument("--reasoning_effort", type=str, default="",
+                        help="optional OpenAI-style reasoning_effort; empty = provider default")
     parser.add_argument("--num_workers", type=int, default=10)
     parser.add_argument("--max_samples", type=int, default=None)
     parser.add_argument("--subset", type=str, default="text-only", choices=["text-only", "full"])
@@ -156,11 +162,12 @@ def main():
         if result is None:
             # attempt_question already logged the ID
             continue
-        unique_id, response, usage, retries = result
+        unique_id, response, usage, retries, reasoning_chars = result
         predictions[unique_id] = {
             "model": args.model,
             "response": response,
             "usage": usage,
+            "reasoning_chars": reasoning_chars,
         }
 
     # Reconstruct failed IDs from this batch (None results)

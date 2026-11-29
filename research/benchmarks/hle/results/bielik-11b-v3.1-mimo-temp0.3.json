@@ -1,0 +1,62 @@
+{
+  "benchmark": "HLE",
+  "model": "bielik-11b-v3.1-mimo-temp0.3",
+  "metric": "accuracy",
+  "score": 5.19,
+  "stderr": 0.4775,
+  "n": 2158,
+  "date": "2026-11-29",
+  "harness": "https://github.com/centerforaisafety/hle @ 22ed3074b1e7b134bcbc09028d0ba320839b0655",
+  "data": "https://huggingface.co/datasets/cais/hle @ 5a81a4c7271a2a2a312b9a690f0c2fde837e4c29 (test, gated)",
+  "settings": {
+    "subset": "text-only (2158 of 2500)",
+    "temperature": 0.3,
+    "max_completion_tokens": 8192,
+    "samples_per_question": 1,
+    "judge": "mimo-v2.6-pro",
+    "serving": "local vLLM, 2x RTX 5060 Ti, tensor parallel 2, bf16",
+    "truncation_rule": "usage.completion_tokens >= 8192"
+  },
+  "score_with_unresolved_as_incorrect": {
+    "correct": 112,
+    "n": 2158,
+    "accuracy": 5.19,
+    "stderr": 0.4775
+  },
+  "score_judged_subset_only": {
+    "correct": 112,
+    "n": 2149,
+    "accuracy": 5.2117,
+    "stderr": 0.4795
+  },
+  "n_judged": 2149,
+  "n_unresolved_counted_incorrect": 9,
+  "unresolved_ids": [
+    "66fc82b2bb24336da864daef",
+    "67040faf4218b8555df5f245",
+    "670c1a137d9abe2d345031d4",
+    "6712787d0d05bc73fc008dfe",
+    "671bb0b0863984716ffe8850",
+    "672302bdbc9e7202ad89ccd3",
+    "6728e8d695a162eb76520086",
+    "672a2a263653e5d5e7710885",
+    "673757b8673b15e8ce0a3755"
+  ],
+  "calibration_error": 85.02,
+  "truncated": {
+    "count": 0,
+    "n": 2158,
+    "rule": "usage.completion_tokens >= 8192"
+  },
+  "predictions_with_official_format": 2109,
+  "inference": {
+    "weights_revision": "speakleash/Bielik-11B-v3.1-Instruct (main branch, 2026-11-29)",
+    "precision": "bf16",
+    "quantization": "none",
+    "serving_stack": "vLLM (latest, CUDA 13 wheels)",
+    "hardware": "2x RTX 5060 Ti 16 GB, tensor parallel 2",
+    "chat_template": "model chat template",
+    "reasoning_mode": "off"
+  },
+  "deviations": "see README.md, section Independent judge runs and Deviations"
+}

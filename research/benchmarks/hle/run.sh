@@ -10,7 +10,9 @@
 #   FABRYKA_API_KEY   required for API models (fabryka.ai)
 #   HF_TOKEN          required to download gated cais/hle dataset
 #   OPENAI_API_KEY    required for judge step (can differ from FABRYKA_API_KEY)
-#   JUDGE_BASE_URL    optional, OpenAI-compatible base URL for judge (default: OpenAI)
+#   JUDGE_BASE_URL    optional, OpenAI-compatible base URL for judge (default: OpenAI/Anthropic path)
+#   JUDGE_API_KEY     optional, key for JUDGE_BASE_URL (falls back to OPENAI_API_KEY)
+#   REASONING_EFFORT  optional, OpenAI-style reasoning_effort for API models (empty = provider default)
 #
 # Output:
 #   results/<model-id>.json and results/<model-id>.jsonl.gz  (full run)
@@ -36,6 +38,8 @@ STABILITY_BATCH_OUTPUT_USD_PER_MTOK="${STABILITY_BATCH_OUTPUT_USD_PER_MTOK:-12.5
 MAX_COMPLETION_TOKENS="${MAX_COMPLETION_TOKENS:-8192}"
 TEMPERATURE="${TEMPERATURE:-0.6}"
 TOP_P="${TOP_P:-0.95}"
+REASONING_EFFORT="${REASONING_EFFORT:-}"
+SLAYER_INSTRUCT_REPO="${SLAYER_INSTRUCT_REPO:-SlayerLab/Slayer1B-1.09-Instruct-26.11}"
 NUM_WORKERS="${NUM_WORKERS:-10}"
 JUDGE_WORKERS="${JUDGE_WORKERS:-5}"
 SUBSET="${SUBSET:-text-only}"
@@ -95,10 +99,12 @@ generate_api() {
   : "${HF_TOKEN:?set HF_TOKEN for gated cais/hle dataset}"
   local limit_args=()
   [[ -n "$LIMIT" ]] && limit_args=(--max_samples "$LIMIT")
+  local reasoning_args=()
+  [[ -n "$REASONING_EFFORT" ]] && reasoning_args=(--reasoning_effort "$REASONING_EFFORT")
   # Official harness uses AsyncOpenAI; OPENAI_BASE_URL points it at fabryka.
   # We pass temperature/top_p through env vars consumed by our patched wrapper if needed;
   # the upstream script currently comments out temperature in API call. We use a thin wrapper.
-  OPENAI_API_KEY="$FABRYKA_API_KEY" OPENAI_BASE_URL="https://fabryka.ai/v1" \
+  OPENAI_API_KEY="$FABRYKA_API_KEY" OPENAI_BASE_URL="${OPENAI_BASE_URL:-https://fabryka.ai/v1}" \
     HLE_TEMPERATURE="$TEMPERATURE" HLE_TOP_P="$TOP_P" \
     "$PY" "$HERE/predict_api.py" \
       --dataset cais/hle \
@@ -109,10 +115,42 @@ generate_api() {
       --num_workers "$NUM_WORKERS" \
       --subset "$SUBSET" \
       --output "$PREDICTIONS" \
+      "${reasoning_args[@]}" \
       "${limit_args[@]}"
 }
 
 case "$MODEL" in
+  slayer1b-1.09-instruct*)
+    # Instruct checkpoint with the official ChatML chat template. Needs a GPU; two shards are run
+    # by hand with --num-shards/--shard-index (see README) and merged afterwards.
+    : "${HF_TOKEN:?set HF_TOKEN for gated cais/hle dataset}"
+    SLAYER_DIR="${SLAYER_DIR:-$HERE/.cache/slayer1b-1.09-instruct}"
+    SLAYER_DEVICE="${SLAYER_DEVICE:-cuda}"
+    SLAYER_DTYPE="${SLAYER_DTYPE:-bfloat16}"
+    if [[ ! -f "$SLAYER_DIR/config.json" || ! -f "$SLAYER_DIR/model.safetensors" || ! -f "$SLAYER_DIR/tokenizer.json" ]]; then
+      echo "preparing Slayer instruct model at $SLAYER_DIR"
+      "$PY" -c "import torch, safetensors, tokenizers, huggingface_hub" >/dev/null 2>&1 || \
+        "$PY" -m pip install torch safetensors tokenizers huggingface_hub
+      "$PY" - "$SLAYER_INSTRUCT_REPO" "$SLAYER_DIR" <<'PY'
+import sys
+from huggingface_hub import snapshot_download
+repo, out = sys.argv[1:3]
+snapshot_download(repo, local_dir=out, allow_patterns=["config.json", "model.safetensors", "tokenizer.json"])
+PY
+    fi
+    limit_args=()
+    [[ -n "$LIMIT" ]] && limit_args=(--max_samples "$LIMIT")
+    "$PY" "$HERE/predict_slayer_instruct.py" \
+      --dataset cais/hle \
+      --model "$MODEL" \
+      --slayer-pretrained "$SLAYER_DIR" \
+      --slayer-device "$SLAYER_DEVICE" \
+      --slayer-dtype "$SLAYER_DTYPE" \
+      --max_new_tokens "$MAX_COMPLETION_TOKENS" \
+      --subset "$SUBSET" \
+      --output "$PREDICTIONS" \
+      "${limit_args[@]}"
+    ;;
   slayer1b-1.08|slayer1b-*|slayer*)
     : "${HF_TOKEN:?set HF_TOKEN for gated cais/hle dataset}"
     SLAYER_REPO="SlayerLab/Slayer1B-1.09-checkpoints"
@@ -157,20 +195,31 @@ PY
     ;;
 esac
 
-if [[ -z "${ANTHROPIC_API_KEY:-}" ]]; then
-  echo "Judge step skipped: no ANTHROPIC_API_KEY set." >&2
+if [[ -n "${JUDGE_BASE_URL:-}" ]]; then
+  # OpenAI-compatible judge (e.g. MiMo v2.6 Pro through Fabryka); documented deviation.
+  JUDGE_BASE_URL="$JUDGE_BASE_URL" \
+    JUDGE_API_KEY="${JUDGE_API_KEY:-${OPENAI_API_KEY:-${FABRYKA_API_KEY:-}}}" \
+    "$PY" "$HERE/judge_openai.py" \
+      --dataset cais/hle \
+      --predictions "$PREDICTIONS" \
+      --num_workers "$JUDGE_WORKERS" \
+      --judge "$JUDGE_MODEL" \
+      --output "$JUDGED" \
+      ${LIMIT:+--limit "$LIMIT"}
+elif [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
+  ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" "$PY" "$HERE/judge.py" \
+    --dataset cais/hle \
+    --predictions "$PREDICTIONS" \
+    --num_workers "$JUDGE_WORKERS" \
+    --judge "$JUDGE_MODEL" \
+    --output "$JUDGED" \
+    ${LIMIT:+--limit "$LIMIT"}
+else
+  echo "Judge step skipped: set JUDGE_BASE_URL (OpenAI-compatible) or ANTHROPIC_API_KEY." >&2
   echo "Generation output: $PREDICTIONS" >&2
   echo "Run judge after owner provides judge access, then summarize.py." >&2
   exit 0
 fi
-
-ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" "$PY" "$HERE/judge.py" \
-  --dataset cais/hle \
-  --predictions "$PREDICTIONS" \
-  --num_workers "$JUDGE_WORKERS" \
-  --judge "$JUDGE_MODEL" \
-  --output "$JUDGED" \
-  ${LIMIT:+--limit "$LIMIT"}
 
 "$PY" "$HERE/summarize.py" \
   --predictions "$PREDICTIONS" \

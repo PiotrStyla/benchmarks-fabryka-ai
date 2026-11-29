@@ -1,0 +1,54 @@
+{
+  "benchmark": "HLE",
+  "model": "slayer1b-1.09-instruct-26.11-cap512",
+  "metric": "accuracy",
+  "score": 4.7266,
+  "stderr": 0.4568,
+  "n": 2158,
+  "date": "2026-11-28",
+  "harness": "https://github.com/centerforaisafety/hle @ 22ed3074b1e7b134bcbc09028d0ba320839b0655",
+  "data": "https://huggingface.co/datasets/cais/hle @ 5a81a4c7271a2a2a312b9a690f0c2fde837e4c29 (test, gated)",
+  "settings": {
+    "subset": "text-only (2158 of 2500)",
+    "temperature": 0.0,
+    "max_completion_tokens": 512,
+    "samples_per_question": 1,
+    "judge": "mimo-v2.6-pro",
+    "serving": "native Slayer loader, 2x RTX 5060 Ti, bf16, two shards",
+    "truncation_rule": "answer cap 512 tokens (deviation; full run has no answer cap)"
+  },
+  "score_with_unresolved_as_incorrect": {
+    "correct": 102,
+    "n": 2158,
+    "accuracy": 4.7266,
+    "stderr": 0.4568
+  },
+  "score_judged_subset_only": {
+    "correct": 102,
+    "n": 2157,
+    "accuracy": 4.7288,
+    "stderr": 0.457
+  },
+  "n_judged": 2157,
+  "n_unresolved_counted_incorrect": 1,
+  "unresolved_ids": [
+    "673ad4214ff8ec86c1487ed3"
+  ],
+  "calibration_error": 91.42,
+  "truncated": {
+    "count": 713,
+    "n": 2158,
+    "rule": "answer cap 512 tokens (deviation; full run has no answer cap)"
+  },
+  "predictions_with_official_format": 1056,
+  "inference": {
+    "weights_revision": "SlayerLab/Slayer1B-1.09-Instruct-26.11 (main branch, 2026-11-28)",
+    "precision": "bf16",
+    "quantization": "none",
+    "serving_stack": "research/common/slayer_model.py + slayer_batch.py (greedy)",
+    "hardware": "2x RTX 5060 Ti 16 GB, two processes",
+    "chat_template": "official ChatML template from training/code/chatfmt.py",
+    "reasoning_mode": "off"
+  },
+  "deviations": "see README.md, section Independent judge runs and Deviations"
+}

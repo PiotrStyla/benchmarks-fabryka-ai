@@ -1,0 +1,69 @@
+{
+  "benchmark": "HLE",
+  "model": "bielik-11b-v3.1-mimo",
+  "metric": "accuracy",
+  "score": 5.051,
+  "stderr": 0.4714,
+  "n": 2158,
+  "date": "2026-11-28",
+  "harness": "https://github.com/centerforaisafety/hle @ 22ed3074b1e7b134bcbc09028d0ba320839b0655",
+  "data": "https://huggingface.co/datasets/cais/hle @ 5a81a4c7271a2a2a312b9a690f0c2fde837e4c29 (test, gated)",
+  "settings": {
+    "subset": "text-only (2158 of 2500)",
+    "temperature": 0.0,
+    "top_p": null,
+    "max_completion_tokens": 8192,
+    "samples_per_question": 1,
+    "judge": "mimo-v2.6-pro",
+    "serving": "Fabryka AI API (provider-controlled sampling; temperature not honoured reliably)",
+    "truncation_rule": "usage.completion_tokens >= 8192"
+  },
+  "score_with_unresolved_as_incorrect": {
+    "correct": 109,
+    "n": 2158,
+    "accuracy": 5.051,
+    "stderr": 0.4714
+  },
+  "score_judged_subset_only": {
+    "correct": 109,
+    "n": 2155,
+    "accuracy": 5.058,
+    "stderr": 0.4721
+  },
+  "n_judged": 2155,
+  "n_unresolved_counted_incorrect": 3,
+  "unresolved_ids": [
+    "670c1a137d9abe2d345031d4",
+    "672302bdbc9e7202ad89ccd3",
+    "673757b8673b15e8ce0a3755"
+  ],
+  "calibration_error": 84.51,
+  "truncated": {
+    "count": 0,
+    "n": 2158,
+    "rule": "usage.completion_tokens >= 8192"
+  },
+  "predictions_with_official_format": 2117,
+  "inference": {
+    "weights_revision": "unknown (provider-managed)",
+    "precision": "unknown",
+    "quantization": "unknown",
+    "serving_stack": "Fabryka AI API https://fabryka.ai/v1",
+    "hardware": "unknown",
+    "chat_template": "provider-managed (Bielik v3.1 template + ~1k-token provider system prompt)",
+    "reasoning_mode": "off (reasoning_effort default none; reasoning_tokens=0)"
+  },
+  "deviations": "see README.md, section Independent judge runs and Deviations",
+  "agreement": {
+    "pair": "mimo-v2.6-pro vs claude-opus-4-6 (team verdicts)",
+    "n": 2150,
+    "agreement_pct": 96.19,
+    "cohen_kappa": 0.6171,
+    "confusion": {
+      "tp_yes_yes": 72,
+      "fn_yes_no": 37,
+      "fp_no_yes": 45,
+      "tn_no_no": 1996
+    }
+  }
+}

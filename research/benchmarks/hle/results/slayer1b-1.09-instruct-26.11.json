@@ -1,0 +1,73 @@
+{
+  "benchmark": "HLE",
+  "model": "slayer1b-1.09-instruct-26.11",
+  "metric": "accuracy",
+  "score": 4.5412,
+  "stderr": 0.4482,
+  "n": 2158,
+  "date": "2026-11-29",
+  "harness": "https://github.com/centerforaisafety/hle @ 22ed3074b1e7b134bcbc09028d0ba320839b0655",
+  "data": "https://huggingface.co/datasets/cais/hle @ 5a81a4c7271a2a2a312b9a690f0c2fde837e4c29 (test, gated)",
+  "settings": {
+    "subset": "text-only (2158 of 2500)",
+    "temperature": 0.0,
+    "max_completion_tokens": 4096,
+    "samples_per_question": 1,
+    "judge": "mimo-v2.6-pro",
+    "serving": "native Slayer loader, 2x RTX 5060 Ti, bf16, two shards",
+    "truncation_rule": "generation stopped at the 4096-token context limit"
+  },
+  "score_with_unresolved_as_incorrect": {
+    "correct": 98,
+    "n": 2158,
+    "accuracy": 4.5412,
+    "stderr": 0.4482
+  },
+  "score_judged_subset_only": {
+    "correct": 98,
+    "n": 2138,
+    "accuracy": 4.5837,
+    "stderr": 0.4523
+  },
+  "n_judged": 2138,
+  "n_unresolved_counted_incorrect": 20,
+  "unresolved_ids": [
+    "66eefc79e487aa1349195d5f",
+    "66f44382e369fb72959c8e86",
+    "66f9a1ed4f798b651f6d3c8e",
+    "66fc2df0b72463921f6c40f2",
+    "6713a2ac0223609143188d23",
+    "671bef23b55b44cbffbf0972",
+    "671e813c72825fc77bddc433",
+    "671f0b0c7301fac39660e7a3",
+    "672302bdbc9e7202ad89ccd3",
+    "6723d9a6271ddeec8bacb9b6",
+    "672413536c2345e86ea59fe7",
+    "672528e739b66386e0489e89",
+    "67254a56046774791d0f1a41",
+    "67255d0e51c2cc162e5b53e4",
+    "672b74fe3f409f61a8efbe5e",
+    "672e24f117ed86a6ef9def55",
+    "6733fe294a614b25db9b204a",
+    "6735d98ca3b3423f0757c08c",
+    "673a33fb2d5ce2b6500f4b48",
+    "673ad4214ff8ec86c1487ed3"
+  ],
+  "calibration_error": 91.56,
+  "truncated": {
+    "count": 619,
+    "n": 2158,
+    "rule": "generation stopped at the 4096-token context limit"
+  },
+  "predictions_with_official_format": 1076,
+  "inference": {
+    "weights_revision": "SlayerLab/Slayer1B-1.09-Instruct-26.11 (main branch, 2026-11-29)",
+    "precision": "bf16",
+    "quantization": "none",
+    "serving_stack": "research/common/slayer_model.py + slayer_batch.py (greedy)",
+    "hardware": "2x RTX 5060 Ti 16 GB, two processes",
+    "chat_template": "official ChatML template from training/code/chatfmt.py (newline after every <|im_end|>)",
+    "reasoning_mode": "off"
+  },
+  "deviations": "see README.md, section Independent judge runs and Deviations"
+}
