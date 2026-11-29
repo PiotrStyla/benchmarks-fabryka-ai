@@ -1,0 +1,29 @@
+{
+  "benchmark": "MCP-Atlas",
+  "model": "bielik-11b-v3.1",
+  "metric": "pass_rate_0.75",
+  "score": 0.6,
+  "stderr": 0.35,
+  "n": 500,
+  "date": "2026-11-23",
+  "harness": "https://github.com/scaleapi/mcp-atlas @ f8c0e6e8adf0b76a70cc706ad0bb9f96252728eb (agent harness + services/scoring; sandbox image ghcr.io/scaleapi/mcp-atlas:1.2.8)",
+  "data": "https://huggingface.co/datasets/ScaleAI/MCP-Atlas @ 8c563b55d7c967755f474299848049834d624617",
+  "settings": {
+    "coverage_threshold": 0.75,
+    "max_turns": 256,
+    "max_tool_calls": 100,
+    "tool_output_cap": null,
+    "context_window_management": null,
+    "concurrency": 4,
+    "judge": "mimo-v2.6-pro"
+  },
+  "other_metrics": {
+    "pass_rate_0.50": 5.2,
+    "mean_coverage": 0.0671,
+    "total_tasks": 500,
+    "valid_responses": 500,
+    "empty_or_error": 0,
+    "tasks_with_scraping_errors": 0
+  },
+  "deviations": "see README.md, Deviations"
+}
