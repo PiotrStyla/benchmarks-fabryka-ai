@@ -1,0 +1,137 @@
+"""Slayer loader integration: detect Slayer config, load a tiny fake Slayer checkpoint, and score through runner."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+torch = pytest.importorskip("torch")
+pytest.importorskip("safetensors")
+pytest.importorskip("tokenizers")
+
+from safetensors.torch import save_file
+from tokenizers import Tokenizer
+from tokenizers.models import WordLevel
+from tokenizers.pre_tokenizers import Whitespace
+from transformers import PreTrainedTokenizerFast
+
+from codesota import catalog
+from codesota.runner import execute, models
+
+
+def tiny_slayer_dir(path: Path) -> Path:
+    """A tiny random Slayer-format model directory (no model_type in config)."""
+    words = ["Question", "Answer", "Which", "gas", "do", "plants", "take", "in", "oxygen", "carbon", "dioxide", "neon", "helium", "What", "melts", "ice", "heat", "a", "cold", "wind", "darkness", "is", "planet", "the", "Sun", "Mars", "Moon", "comet", ":", "?"]
+    vocab = {t: i for i, t in enumerate(["<|endoftext|>", "<unk>", *words])}
+    tok = Tokenizer(WordLevel(vocab, unk_token="<unk>"))
+    tok.pre_tokenizer = Whitespace()
+    fast = PreTrainedTokenizerFast(tokenizer_object=tok, bos_token="<|endoftext|>", eos_token="<|endoftext|>", unk_token="<unk>", pad_token="<|endoftext|>")
+    fast.save_pretrained(path)
+
+    cfg = {
+        "n_embd": 16,
+        "n_head": 2,
+        "n_layer": 2,
+        "block": 64,
+        "vocab": len(vocab),
+        "norm_eps": 1e-5,
+        "rope_theta": 10000.0,
+        "value_residual": True,
+    }
+    (path / "config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+    torch.manual_seed(0)
+    d, h, hd, n, v = cfg["n_embd"], cfg["n_head"], cfg["n_embd"] // cfg["n_head"], cfg["n_layer"], cfg["vocab"]
+    w: dict[str, torch.Tensor] = {"tok.weight": torch.randn(v, d) * 0.02, "lnf.weight": torch.ones(d)}
+    for i in range(n):
+        p = f"blocks.{i}."
+        w[p + "qkv.weight"] = torch.randn(3 * d, d) * 0.02
+        w[p + "q_norm.weight"] = torch.ones(hd)
+        w[p + "k_norm.weight"] = torch.ones(hd)
+        w[p + "proj.weight"] = torch.randn(d, d) * 0.02
+        w[p + "ln1.weight"] = torch.ones(d)
+        w[p + "ln2.weight"] = torch.ones(d)
+        w[p + "mlp.gate.weight"] = torch.randn(4 * d, d) * 0.02
+        w[p + "mlp.up.weight"] = torch.randn(4 * d, d) * 0.02
+        w[p + "mlp.down.weight"] = torch.randn(d, 4 * d) * 0.02
+        if i > 0:
+            w[p + "vr_lambda"] = torch.zeros(1)
+    save_file(w, str(path / "model.safetensors"))
+    return path
+
+
+ARC_DOCS = [
+    {
+        "id": "syn-arc-1",
+        "question": "Which gas do plants take in ?",
+        "choices": {"text": ["oxygen", "carbon dioxide", "neon", "helium"], "label": ["A", "B", "C", "D"]},
+        "answerKey": "B",
+    },
+    {
+        "id": "syn-arc-2",
+        "question": "What melts ice ?",
+        "choices": {"text": ["heat", "a cold wind", "darkness"], "label": ["1", "2", "3"]},
+        "answerKey": "1",
+    },
+]
+
+
+def local(path: Path) -> dict:
+    return {
+        "dataset_path": "json",
+        "dataset_name": None,
+        "dataset_kwargs": {"data_files": {"test": str(path)}},
+        "test_split": "test",
+        "validation_split": None,
+        "training_split": None,
+        "fewshot_split": None,
+    }
+
+
+def test_detects_slayer_config_without_model_type(tmp_path: Path) -> None:
+    model_dir = tiny_slayer_dir(tmp_path / "slayer")
+    from codesota.runner.slayer import is_slayer_dir
+
+    assert is_slayer_dir(model_dir)
+    (model_dir / "config.json").write_text(json.dumps({"model_type": "gpt2"}), encoding="utf-8")
+    assert not is_slayer_dir(model_dir)
+
+
+def test_modelspec_auto_detects_slayer(tmp_path: Path) -> None:
+    model_dir = tiny_slayer_dir(tmp_path / "slayer")
+    spec = models.ModelSpec.from_args(str(model_dir), None, device="cpu")
+    assert models.is_slayer(spec)
+    spec_hf = models.ModelSpec.from_args(str(model_dir), None, device="cpu", loader="hf")
+    assert not models.is_slayer(spec_hf)
+
+
+def test_runner_loads_tiny_slayer_and_scores(tmp_path: Path) -> None:
+    pytest.importorskip("lm_eval", reason="needs the eval extra: uv sync --extra eval")
+    from codesota.results import validate_run
+    import dataclasses
+
+    model_dir = tiny_slayer_dir(tmp_path / "slayer")
+    spec = models.ModelSpec.from_args(str(model_dir), None, device="cpu", bos="one", loader="auto")
+    spec, lm, record = models.prepare(spec)
+    assert record["loader"] == "slayer"
+    assert record["bos"]["leading_bos_in_probe_request"] == 1
+
+    benchmark = dataclasses.replace(
+        catalog.CATALOG["arc-easy"],
+        dataset=dataclasses.replace(catalog.CATALOG["arc-easy"].dataset, n_population=len(ARC_DOCS)),
+    )
+    docs_path = tmp_path / "arc.jsonl"
+    docs_path.write_text("".join(json.dumps(d) + "\n" for d in ARC_DOCS), encoding="utf-8")
+
+    outcome = execute.run_benchmark(benchmark, lm, spec, record, tmp_path / "runs", local(docs_path))
+    assert outcome.state == "ok", outcome.reason
+    assert outcome.run_dir is not None
+    report = validate_run(outcome.run_dir)
+    assert report.ok, report.issues
+    manifest = json.loads((outcome.run_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["model"]["loader"] == "slayer"
+    assert manifest["execution"]["environment"]["loader"] == "slayer"
+    assert manifest["protocol"]["bos"] == "one"
+    assert all(o["state"] == "ok" and o["n_scored"] == 2 for o in manifest["observations"])
