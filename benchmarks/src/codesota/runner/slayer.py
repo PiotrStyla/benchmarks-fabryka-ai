@@ -12,6 +12,7 @@ be able to measure Slayer without importing from ``research/``.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -38,9 +39,7 @@ def slayer_config(path: Path) -> dict[str, Any]:
     return raw
 
 
-def load_slayer(
-    pretrained: str | Path, *, device: str, dtype: str, bos: str, max_length: int | None = None
-) -> Any:
+def load_slayer(pretrained: str | Path, *, device: str, dtype: str, bos: str, max_length: int | None = None) -> Any:
     """Load a Slayer model as an lm-eval LM."""
     import torch
     import transformers
@@ -78,7 +77,7 @@ def load_slayer(
         def __init__(self) -> None:
             self._slayer_bos = bos
             super().__init__(
-                pretrained="gpt2",
+                pretrained=str(path),
                 tokenizer=tokenizer,
                 backend="causal",
                 device=device,
@@ -87,34 +86,38 @@ def load_slayer(
                 max_length=max_length if max_length is not None else int(cfg.get("block", 4096)),
                 trust_remote_code=False,
             )
-            self._model = module
             self._device = torch.device(device)
             self.backend = "causal"
             self.vocab_size = tokenizer.vocab_size
             self._max_length = max_length if max_length is not None else int(cfg.get("block", 4096))
-            self.add_bos_token = bos == "one"
+            self.add_bos_token = False
 
-        @property
-        def add_bos_token(self) -> bool:
-            return self._slayer_bos == "one"
+        def _get_config(
+            self,
+            pretrained: str,
+            revision: str = "main",
+            trust_remote_code: bool = False,
+            gguf_file: str | None = None,
+            subfolder: str = "",
+        ) -> None:
+            """The Slayer config, built from its config.json (no Hugging Face lookup)."""
+            config = transformers.PretrainedConfig()
+            config.model_type = "slayer"
+            config.vocab_size = int(cfg.get("vocab", module.config.vocab_size))
+            config.n_positions = int(cfg.get("block", 4096))
+            config.max_position_embeddings = config.n_positions
+            self._config = config
 
-        @add_bos_token.setter
-        def add_bos_token(self, value: object) -> None:
-            if not hasattr(self, "_slayer_bos"):
-                self._slayer_bos = "one" if value else "none"
+        def _create_model(self, pretrained: str, **kwargs: Any) -> None:
+            """Use the already-loaded Slayer module instead of downloading a Hugging Face model."""
+            self._model = module
 
         @property
         def leading_bos(self) -> int | None:
             return getattr(self.tokenizer, "bos_token_id", None) if self._slayer_bos == "one" else None
 
         def _encode_pair(self, context: str, continuation: str) -> tuple[list[int], list[int]]:
-            if context == "":
-                context_enc, continuation_enc = (
-                    [self.prefix_token_id],
-                    self.tok_encode(continuation, add_special_tokens=self.add_bos_token),
-                )
-            else:
-                context_enc, continuation_enc = self._encode_pair_plain(context, continuation)
+            context_enc, continuation_enc = self._encode_pair_plain(context, continuation)
             if self._slayer_bos == "one":
                 bos_tok = self.leading_bos
                 if bos_tok is not None and list(context_enc[:1]) != [bos_tok]:
@@ -169,7 +172,7 @@ def load_slayer(
     return lm
 
 
-SUPPORTED_DEFAULTS = {
+SUPPORTED_DEFAULTS: dict[str, Callable[[Any, dict[str, Any]], bool]] = {
     "arch": lambda v, c: v == "gpt",
     "logit_cap": lambda v, c: not v,
     "loop": lambda v, c: v == 1,
@@ -238,7 +241,7 @@ class _SlayerModule:
         import torch
         import transformers
 
-        class Module(torch.nn.Module):  # type: ignore[misc]
+        class Module(torch.nn.Module):
             def __init__(self, slayer_model: Any) -> None:
                 super().__init__()
                 self.slayer = slayer_model
@@ -263,7 +266,7 @@ class _SlayerModule:
                 logits = self.slayer.logits(input_ids)
                 return transformers.modeling_outputs.CausalLMOutput(logits=logits)
 
-            @torch.no_grad()  # type: ignore[misc]
+            @torch.no_grad()
             def generate(
                 self,
                 input_ids: Any,
@@ -299,7 +302,7 @@ class _SlayerModule:
                     finished = finished | (next_tokens == self.slayer.bos)
                     pending = [n.view(1, 1) for n in next_tokens]
                     if not step:
-                        rows = [torch.cat([seq, n], dim=1) for seq, n in zip(rows, pending)]
+                        rows = [torch.cat([seq, n], dim=1) for seq, n in zip(rows, pending, strict=False)]
                     output = torch.cat([output, next_tokens[:, None]], dim=1)
                     if bool(finished.all()):
                         break
@@ -323,7 +326,7 @@ class _Slayer:
         from safetensors.torch import load_file
         from tokenizers import Tokenizer
 
-        class Model(torch.nn.Module):  # type: ignore[misc]
+        class Model(torch.nn.Module):
             def __init__(self) -> None:
                 super().__init__()
                 self.cfg = cfg
@@ -354,19 +357,19 @@ class _Slayer:
                 out = torch.stack([x1 * cos - x2 * sin, x1 * sin + x2 * cos], -1).flatten(-2)
                 return out.to(x.dtype)
 
-            @torch.no_grad()  # type: ignore[misc]
+            @torch.no_grad()
             def logits(self, ids: Any) -> Any:
                 return self.glowa(self.ukryte(ids))
 
-            @torch.no_grad()  # type: ignore[misc]
+            @torch.no_grad()
             def glowa(self, h: Any) -> Any:
                 return (h @ self.w["tok.weight"].T).float()
 
-            @torch.no_grad()  # type: ignore[misc]
+            @torch.no_grad()
             def krok(self, ids: Any, cache: list[Any]) -> Any:
                 return self.glowa(self.ukryte(ids, cache)[:, -1])
 
-            @torch.no_grad()  # type: ignore[misc]
+            @torch.no_grad()
             def ukryte(self, ids: Any, cache: list[Any] | None = None) -> Any:
                 def rmsnorm(x: Any, w: Any, eps: float) -> Any:
                     xf = x.float()
@@ -376,7 +379,7 @@ class _Slayer:
                 x = w["tok.weight"][ids]
                 B, T, _ = x.shape
                 P = cache[0][0].shape[2] if cache else 0
-                if P + T > self.blok:
+                if self.blok < P + T:
                     raise ValueError(f"Slayer: {P + T} positions, block = {self.blok}")
                 v0 = None
                 for i in range(self.n_layer):
@@ -406,11 +409,7 @@ class _Slayer:
                     if P == 0:
                         a = F.scaled_dot_product_attention(q, k, v, is_causal=True)
                     else:
-                        mask = (
-                            None
-                            if T == 1
-                            else torch.ones(T, P + T, dtype=torch.bool, device=x.device).tril(P)
-                        )
+                        mask = None if T == 1 else torch.ones(T, P + T, dtype=torch.bool, device=x.device).tril(P)
                         a = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
                     x = x + a.transpose(1, 2).reshape(B, T, self.d) @ w[p + "proj.weight"].T
                     h = rmsnorm(x, w[p + "ln2.weight"], self.eps)

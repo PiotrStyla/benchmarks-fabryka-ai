@@ -43,7 +43,10 @@ def parser() -> argparse.ArgumentParser:
         "--loader",
         choices=("auto", "hf", "slayer"),
         default="auto",
-        help="model loader: auto detects Slayer by config.json without model_type (default), hf forces HFLM, slayer forces Slayer loader",
+        help=(
+            "model loader: auto detects Slayer by config.json without model_type (default), hf forces HFLM, "
+            "slayer forces Slayer loader"
+        ),
     )
     return p
 
