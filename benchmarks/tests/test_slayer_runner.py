@@ -176,3 +176,24 @@ def test_runner_loads_tiny_slayer_and_scores(tmp_path: Path) -> None:
     assert manifest["execution"]["environment"]["loader"] == "slayer"
     assert manifest["protocol"]["bos"] == "one"
     assert all(o["state"] == "ok" and o["n_scored"] == 2 for o in manifest["observations"])
+
+
+def test_runner_logits_match_research_slayer(tmp_path: Path) -> None:
+    """Runner and research Slayer forward must stay numerically identical on the same checkpoint."""
+    pytest.importorskip("lm_eval", reason="needs the eval extra: uv sync --extra eval")
+
+    model_dir = tiny_slayer_dir(tmp_path / "slayer")
+    spec = models.ModelSpec.from_args(str(model_dir), None, device="cpu", dtype="float32", bos="one", loader="auto")
+    _, lm, _ = models.prepare(spec)
+
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "research" / "common"))
+    import slayer_model  # type: ignore[import-not-found]
+
+    research = slayer_model.Slayer(str(model_dir), device="cpu", dtype=torch.float32)
+    ids = torch.tensor([[0, 3, 5, 7, 1, 2]], dtype=torch.long)
+    runner_logits = lm.model(input_ids=ids).logits.detach().float()
+    research_logits = research.logits(ids).detach().float()
+    diff = (runner_logits - research_logits).abs().max().item()
+    assert diff <= 1e-5, diff

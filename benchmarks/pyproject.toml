@@ -61,7 +61,7 @@ mypy_path = "src"
 
 # The evaluation stack ships no type information (or is not installed without the `eval` extra).
 [[tool.mypy.overrides]]
-module = ["lm_eval.*", "torch.*", "transformers.*", "datasets.*", "huggingface_hub.*", "numpy.*", "tokenizers.*"]
+module = ["lm_eval.*", "torch.*", "transformers.*", "datasets.*", "huggingface_hub.*", "numpy.*", "tokenizers.*", "safetensors.*"]
 ignore_missing_imports = true
 
 # transformers ships partial type information; read it as untyped (Any), as without the `eval` extra, so mypy gives
