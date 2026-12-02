@@ -110,7 +110,7 @@ def is_slayer(spec: ModelSpec) -> bool:
     if root is None:
         try:
             root = model_root(spec)
-        except Exception:
+        except OSError:
             return False
     from codesota.runner.slayer import is_slayer_dir
 
@@ -121,10 +121,7 @@ def load(spec: ModelSpec) -> Any:
     """The lm-eval model object for `spec`."""
     root = spec.path
     if spec.loader == "auto" and spec.repo and spec.path is None:
-        try:
-            root = resolve_model_root(spec)
-        except Exception:
-            root = None
+        root = resolve_model_root(spec)
     probe = dataclasses.replace(spec, path=root) if root is not None and spec.path is None else spec
     if is_slayer(probe):
         from codesota.runner.slayer import load_slayer

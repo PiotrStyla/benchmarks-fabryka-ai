@@ -197,3 +197,36 @@ def test_runner_logits_match_research_slayer(tmp_path: Path) -> None:
     research_logits = research.logits(ids).detach().float()
     diff = (runner_logits - research_logits).abs().max().item()
     assert diff <= 1e-5, diff
+
+
+def test_encode_pair_handles_whitespace_like_hflm(tmp_path: Path) -> None:
+    pytest.importorskip("lm_eval", reason="needs the eval extra: uv sync --extra eval")
+
+    model_dir = tiny_slayer_dir(tmp_path / "slayer")
+    spec = models.ModelSpec.from_args(str(model_dir), None, device="cpu", bos="one", loader="auto")
+    _, lm, _ = models.prepare(spec)
+
+    context, continuation = lm._encode_pair("  Question: What melts ice ?  ", " heat")
+    plain_context, plain_continuation = super(type(lm), lm)._encode_pair("  Question: What melts ice ?  ", " heat")
+    assert context == [lm.leading_bos, *plain_context]
+    assert continuation == plain_continuation
+
+
+def test_runner_generate_until_greedy(tmp_path: Path) -> None:
+    pytest.importorskip("lm_eval", reason="needs the eval extra: uv sync --extra eval")
+    from lm_eval.api.instance import Instance
+
+    model_dir = tiny_slayer_dir(tmp_path / "slayer")
+    spec = models.ModelSpec.from_args(str(model_dir), None, device="cpu", bos="one", loader="auto")
+    _, lm, _ = models.prepare(spec)
+
+    req = Instance(
+        "generate_until",
+        {"q": "test"},
+        ("Question: What melts ice ?\nAnswer:", {"until": ["\n"], "max_gen_toks": 4}),
+        0,
+    )
+    out = lm.generate_until([req], disable_tqdm=True)
+    assert isinstance(out, list)
+    assert len(out) == 1
+    assert isinstance(out[0], str)

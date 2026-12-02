@@ -120,22 +120,11 @@ def load_slayer(pretrained: str | Path, *, device: str, dtype: str, bos: str, ma
             return getattr(self.tokenizer, "bos_token_id", None) if self._slayer_bos == "one" else None
 
         def _encode_pair(self, context: str, continuation: str) -> tuple[list[int], list[int]]:
-            context_enc, continuation_enc = self._encode_pair_plain(context, continuation)
+            context_enc, continuation_enc = super()._encode_pair(context, continuation)
             if self._slayer_bos == "one":
                 bos_tok = self.leading_bos
                 if bos_tok is not None and list(context_enc[:1]) != [bos_tok]:
                     context_enc = [bos_tok, *context_enc]
-            return context_enc, continuation_enc
-
-        def _encode_pair_plain(self, context: str, continuation: str) -> tuple[list[int], list[int]]:
-            n_spaces = len(context) - len(context.lstrip())
-            if n_spaces > 0:
-                continuation = context[-n_spaces:] + continuation
-                context = context[:-n_spaces]
-            whole_enc = self.tok_encode(context + continuation, add_special_tokens=False)
-            context_enc = self.tok_encode(context, add_special_tokens=False)
-            context_enc_len = len(context_enc)
-            continuation_enc = whole_enc[context_enc_len:]
             return context_enc, continuation_enc
 
         def tok_batch_encode(
@@ -226,17 +215,6 @@ def _set_slayer_tokens(tokenizer: Any) -> Any:
     return tokenizer
 
 
-def _rmsnorm(x: Any, w: Any, eps: float) -> Any:
-    xf = x.float()
-    return (xf * torch_rsqrt(xf.pow(2).mean(-1, keepdim=True) + eps)).to(x.dtype) * w
-
-
-def torch_rsqrt(x: Any) -> Any:
-    import torch
-
-    return torch.rsqrt(x)
-
-
 class _SlayerModule:
     """Thin nn.Module wrapper exposing Slayer as a causal LM for HFLM."""
 
@@ -253,8 +231,8 @@ class _SlayerModule:
                 self.config = transformers.PretrainedConfig()
                 self.config.model_type = "slayer"
                 self.config.vocab_size = slayer_model.cfg.get("vocab", slayer_model.w["tok.weight"].shape[0])
-                self.config.n_positions = slayer_model.blok
-                self.config.max_position_embeddings = slayer_model.blok
+                self.config.n_positions = slayer_model.block
+                self.config.max_position_embeddings = slayer_model.block
                 self.config.n_embd = slayer_model.d
                 self.config.n_layer = slayer_model.n_layer
                 self.config.n_head = slayer_model.n_head
@@ -293,7 +271,6 @@ class _SlayerModule:
                         rows.append(
                             real_tokens.view(1, -1) if real_tokens.numel() else output.new_full((1, 1), self.slayer.bos)
                         )
-                    step = getattr(self.slayer, "krok", None)
                     caches: list[list[Any]] = [[] for _ in rows]
                     pending = list(rows)
                     last: list[Any] = [None] * len(rows)
@@ -301,19 +278,17 @@ class _SlayerModule:
                         for b in range(len(rows)):
                             if last[b] is not None and bool(finished[b]):
                                 continue
-                            last[b] = step(pending[b], caches[b])[0] if step else self.slayer.logits(rows[b])[0, -1]
+                            last[b] = self.slayer.step(pending[b], caches[b])[0]
                         last_logits = torch.stack(last)
                         next_tokens = last_logits.argmax(dim=-1).masked_fill(finished, self.slayer.bos)
                         finished = finished | (next_tokens == self.slayer.bos)
                         pending = [n.view(1, 1) for n in next_tokens]
-                        if not step:
-                            rows = [torch.cat([seq, n], dim=1) for seq, n in zip(rows, pending, strict=False)]
                         output = torch.cat([output, next_tokens[:, None]], dim=1)
                         if bool(finished.all()):
                             break
                         if stopping_criteria is not None:
                             stop = stopping_criteria(output, last_logits)
-                            if bool(stop.all() if hasattr(stop, "all") else all(stop)):
+                            if bool(stop.all() if hasattr(stop, "all") else stop):
                                 break
                     return output.to(input_ids.device)
 
@@ -325,31 +300,28 @@ class _Slayer:
 
     BOS = 0
 
-    def __new__(cls, katalog: Path, cfg: dict[str, Any], *, device: str, dtype: Any) -> Any:
+    def __new__(cls, model_dir: Path, cfg: dict[str, Any], *, device: str, dtype: Any) -> Any:
         import torch
         import torch.nn.functional as F
         from safetensors.torch import load_file
-        from tokenizers import Tokenizer
 
         class Model(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is untyped without the eval extra
             def __init__(self) -> None:
                 super().__init__()
                 self.cfg = cfg
-                self.tok = Tokenizer.from_file(str(katalog / "tokenizer.json"))
                 self.w = {
                     k: v.to(device=device, dtype=dtype)
-                    for k, v in load_file(str(katalog / "model.safetensors")).items()
+                    for k, v in load_file(str(model_dir / "model.safetensors")).items()
                 }
                 self.device, self.dtype = device, dtype
-                self.rope, self.vr = "gptj", "add"
                 c = self.cfg
                 self.n_layer, self.n_head, self.d = c["n_layer"], c["n_head"], c["n_embd"]
                 self.hd = self.d // self.n_head
                 self.eps = c["norm_eps"]
-                self.blok = c["block"]
+                self.block = c["block"]
                 self.bos = cls.BOS
                 inv = 1.0 / (c["rope_theta"] ** (torch.arange(0, self.hd, 2, dtype=torch.float64) / self.hd))
-                t = torch.arange(self.blok, dtype=torch.float64)
+                t = torch.arange(self.block, dtype=torch.float64)
                 fr = torch.outer(t, inv)
                 self.cos = fr.cos().to(device=device, dtype=torch.float32)
                 self.sin = fr.sin().to(device=device, dtype=torch.float32)
@@ -364,17 +336,17 @@ class _Slayer:
 
             def logits(self, ids: Any) -> Any:
                 with torch.no_grad():
-                    return self.glowa(self.ukryte(ids))
+                    return self.head(self.hidden(ids))
 
-            def glowa(self, h: Any) -> Any:
+            def head(self, h: Any) -> Any:
                 with torch.no_grad():
                     return (h @ self.w["tok.weight"].T).float()
 
-            def krok(self, ids: Any, cache: list[Any]) -> Any:
+            def step(self, ids: Any, cache: list[Any]) -> Any:
                 with torch.no_grad():
-                    return self.glowa(self.ukryte(ids, cache)[:, -1])
+                    return self.head(self.hidden(ids, cache)[:, -1])
 
-            def ukryte(self, ids: Any, cache: list[Any] | None = None) -> Any:
+            def hidden(self, ids: Any, cache: list[Any] | None = None) -> Any:
                 with torch.no_grad():
 
                     def rmsnorm(x: Any, w: Any, eps: float) -> Any:
@@ -385,8 +357,8 @@ class _Slayer:
                     x = w["tok.weight"][ids]
                     B, T, _ = x.shape
                     P = cache[0][0].shape[2] if cache else 0
-                    if self.blok < P + T:
-                        raise ValueError(f"Slayer: {P + T} positions, block = {self.blok}")
+                    if self.block < P + T:
+                        raise ValueError(f"Slayer: {P + T} positions, block = {self.block}")
                     v0 = None
                     for i in range(self.n_layer):
                         p = f"blocks.{i}."
