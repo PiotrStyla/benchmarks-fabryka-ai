@@ -244,7 +244,7 @@ class _SlayerModule:
         import torch
         import transformers
 
-        class Module(torch.nn.Module):
+        class Module(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is untyped without the eval extra
             def __init__(self, slayer_model: Any) -> None:
                 super().__init__()
                 self.slayer = slayer_model
@@ -331,7 +331,7 @@ class _Slayer:
         from safetensors.torch import load_file
         from tokenizers import Tokenizer
 
-        class Model(torch.nn.Module):
+        class Model(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is untyped without the eval extra
             def __init__(self) -> None:
                 super().__init__()
                 self.cfg = cfg
