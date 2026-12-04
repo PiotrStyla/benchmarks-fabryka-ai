@@ -47,7 +47,13 @@ is `--model-id`, else the repository; a local directory without `--model-id` get
 the SHA-256 of its weight files, so two models in directories of the same name get different IDs. The weights must be
 complete: a directory without weight files, or a sharded checkpoint missing a file its index lists, does not run. A private repository reads
 its token from the `HF_TOKEN` environment variable; the token is never recorded. The model is loaded with lm-eval's
-`HFLM`. Code shipped with a model runs only with `--trust-remote-code`, and the run records it.
+`HFLM` by default. `--loader slayer` forces the Slayer loader; `--loader auto` (default) detects Slayer checkpoints by
+a `config.json` without `model_type` and with Slayer architecture keys, which covers Hub repos and local directories
+(including training checkpoints like `step-XXXXX` folders with `model.safetensors`, `config.json`, `tokenizer.json`).
+The Slayer loader is implemented in `benchmarks/src/codesota/runner/slayer.py`, adapted from
+`research/common/slayer_lm.py` and `research/common/slayer_model.py`; `benchmarks/` keeps its own copy so the public
+package does not import `research/`. Code shipped with a model runs only with `--trust-remote-code`, and the run
+records it.
 
 **Settings**: `--dtype` defaults to `bfloat16` (the 16-bit rule of [methodology.md](methodology.md), section 2); a
 model released in float16 needs `--dtype float16`, and reproducing the full run of November 2026 needs
@@ -79,8 +85,9 @@ the manifest records:
 - `assessment`: the benchmark's catalog status and its evidence, the decision metric with its SE and interval, the
   baselines, and the comparison with b, the higher of the random baseline and the constant answer (as in the research
   methodology);
-- `execution.environment`: package versions, GPU, whether the checkout had uncommitted changes, the SHA-256 of every
-  weight file, and a BOS probe that shows how many leading BOS tokens a request gets.
+- `model.loader`: `hf` or `slayer`, the loader used for the run;
+- `execution.environment`: package versions, GPU, whether the checkout had uncommitted changes, loader, the SHA-256 of
+  every weight file, and a BOS probe that shows how many leading BOS tokens a request gets.
 
 A run whose checkout had uncommitted changes, whose model has no recorded revision, or whose data come from an
 unpinned branch is marked `provenance_claim: partial`.
@@ -121,6 +128,19 @@ None of these changes a reported score; each is checked by `tests/test_runner.py
   (nierozstrzygalne), with the same thresholds.
 - Benchmark IDs are the directory names in `research/studies/2026-10-lm-eval-benchmarks/benchmarks/`; the research task IDs (`T01`-`T53`) are kept as
   `legacy_id` and accepted as aliases.
+
+## Slayer
+
+Example for a pinned Slayer checkpoint directory (same command shape for Hub repo + `--revision`):
+
+```bash
+uv run python -m codesota.runner --benchmarks arc-easy,lambada \
+  --model /path/to/Slayer1B-1.10-checkpoints/step-21450 \
+  --loader slayer --dtype bfloat16 --device cuda --out runs/
+```
+
+For the instruct checkpoint, pass its local directory or Hub repo/revision the same way. The run manifest records
+`model.loader`, `model.revision` (when provided), weight SHA-256, dtype, and BOS policy.
 
 ## Verification
 

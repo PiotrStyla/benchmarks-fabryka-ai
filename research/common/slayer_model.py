@@ -1,5 +1,9 @@
 """Forward Slayera 1B odtworzony z config.json i nazw wag (repo HF nie ma kodu modelowania).
 
+Kopia w ``benchmarks/src/codesota/runner/slayer.py`` jest samowystarczalna dla publicznego runnera;
+obie implementacje forward muszą pozostać zgodne. Weryfikacja:
+``benchmarks/tests/test_slayer_runner.py::test_runner_logits_match_research_slayer``.
+
 Architektura z config.json: pre-norm RMSNorm, fused qkv, qk_norm per głowa, RoPE (theta 500k),
 SwiGLU, value residual (skalar `vr_lambda` w blokach 1..N-1 miesza V bloku z V bloku 0),
 wagi tied tok/head, bez biasów i bez logit cap. Szczegóły, których config nie rozstrzyga

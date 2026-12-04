@@ -39,6 +39,15 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--trust-remote-code", action="store_true", help="run code shipped with the model (recorded in the run)"
     )
+    p.add_argument(
+        "--loader",
+        choices=("auto", "hf", "slayer"),
+        default="auto",
+        help=(
+            "model loader: auto detects Slayer by config.json without model_type (default), hf forces HFLM, "
+            "slayer forces Slayer loader"
+        ),
+    )
     return p
 
 
@@ -83,6 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             trust_remote_code=args.trust_remote_code,
             bos=args.bos,
             model_id=args.model_id,
+            loader=args.loader,
         )
     except ValueError as e:
         parser().error(str(e))

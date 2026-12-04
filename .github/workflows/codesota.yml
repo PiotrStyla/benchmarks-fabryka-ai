@@ -130,7 +130,7 @@ jobs:
       # Fails if the extra is missing, so the runner tests cannot be skipped silently.
       - run: uv run python -c "import lm_eval, torch; print(lm_eval.__version__, torch.__version__)"
       - run: uv run mypy
-      - run: uv run pytest tests/test_runner.py
+      - run: uv run pytest tests/test_runner.py tests/test_slayer_runner.py
 
   result:
     name: CodeSOTA CI

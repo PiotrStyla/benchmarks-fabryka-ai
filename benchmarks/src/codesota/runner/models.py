@@ -2,7 +2,8 @@
 
 A model comes from the Hugging Face Hub (public, or private with a token in the `HF_TOKEN` environment variable, which
 is never recorded) at a pinned commit, or from a local directory. It is loaded through lm-eval's `HFLM`; a model
-architecture that `HFLM` cannot load needs its own lm-eval model class, which plugs in at `load`.
+architecture that `HFLM` cannot load needs its own lm-eval model class, which plugs in at `load`. Slayer 1B has no
+`model_type` in `config.json`, so it is detected and loaded through `slayer.py`.
 
 Code shipped with a model (`trust_remote_code`) runs only when the caller asks for it, and the run records that it
 did. The BOS policy is part of the protocol: `one` puts exactly one leading BOS token of the model's tokenizer before
@@ -23,6 +24,9 @@ Bos = Literal["one", "none"]
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
 
+Loader = Literal["auto", "hf", "slayer"]
+
+
 @dataclass(frozen=True)
 class ModelSpec:
     id: str | None
@@ -38,6 +42,7 @@ class ModelSpec:
     max_length: int | None = None
     trust_remote_code: bool = False
     bos: Bos = "one"
+    loader: Loader = "auto"
 
     @staticmethod
     def from_args(
@@ -51,6 +56,7 @@ class ModelSpec:
         trust_remote_code: bool = False,
         bos: Bos = "one",
         model_id: str | None = None,
+        loader: Loader = "auto",
     ) -> "ModelSpec":
         """A local directory when `model` is an existing directory, else a Hub repository, which needs a revision
         that is a full commit SHA: a branch or tag can move, and the run would not say what it measured."""
@@ -62,6 +68,7 @@ class ModelSpec:
             "max_length": max_length,
             "trust_remote_code": trust_remote_code,
             "bos": bos,
+            "loader": loader,
         }
         if path.is_dir():
             if revision is not None and not COMMIT.match(revision):
@@ -83,8 +90,46 @@ class ModelSpec:
         return f"local/{self.path.name}"
 
 
+def resolve_model_root(spec: ModelSpec) -> Path:
+    """Local model directory, downloading a Hub snapshot when needed."""
+    if spec.path is not None:
+        return spec.path
+    from huggingface_hub import snapshot_download
+
+    assert spec.repo is not None
+    return Path(snapshot_download(spec.repo, revision=spec.revision))
+
+
+def is_slayer(spec: ModelSpec) -> bool:
+    """True when the model should be loaded by the Slayer loader. For a Hub model under `auto`, only its
+    `config.json` is downloaded to decide, so other models do not fetch more of their repository than `HFLM` does."""
+    if spec.loader == "slayer":
+        return True
+    if spec.loader == "hf":
+        return False
+    root = spec.path
+    if root is None:
+        from huggingface_hub import hf_hub_download
+
+        assert spec.repo is not None
+        try:
+            root = Path(hf_hub_download(spec.repo, "config.json", revision=spec.revision)).parent
+        except OSError:
+            return False
+    from codesota.runner.slayer import is_slayer_dir
+
+    return is_slayer_dir(root)
+
+
 def load(spec: ModelSpec) -> Any:
     """The lm-eval model object for `spec`."""
+    if is_slayer(spec):
+        from codesota.runner.slayer import load_slayer
+
+        return load_slayer(
+            resolve_model_root(spec), device=spec.device, dtype=spec.dtype, bos=spec.bos, max_length=spec.max_length
+        )
+
     from lm_eval.models.huggingface import HFLM
 
     cls = one_bos_class() if spec.bos == "one" else HFLM
@@ -247,7 +292,9 @@ def prepare(spec: ModelSpec) -> tuple[ModelSpec, Any, dict[str, Any]]:
     lm = load(spec)
     digests = weights_digests(spec)
     spec = identified(spec, digests)
+    loader = "slayer" if type(lm).__name__ == "SlayerLM" or hasattr(lm, "_slayer_bos") else "hf"
     record = {
+        "loader": loader,
         "bos": bos_probe(lm),
         "weights_files": digests,
         "weights_sha256": next(iter(digests.values()))
@@ -260,6 +307,7 @@ def prepare(spec: ModelSpec) -> tuple[ModelSpec, Any, dict[str, Any]]:
 
 # What a manifest records about a model that did not load.
 NOT_LOADED: dict[str, Any] = {
+    "loader": None,
     "bos": None,
     "weights_files": {},
     "weights_sha256": {"unknown": "the model did not load"},

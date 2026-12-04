@@ -379,7 +379,12 @@ def _manifest(
     if d.source == "unpinned-parquet":
         revision = f"{d.revision} (read from refs/convert/parquet, not pinned)"
     env = artifact.environment(spec.device)
-    env.update(source_dirty=dirty, bos=model_record["bos"], weights_files=model_record["weights_files"])
+    env.update(
+        source_dirty=dirty,
+        bos=model_record["bos"],
+        weights_files=model_record["weights_files"],
+        loader=model_record.get("loader"),
+    )
     na = {"unknown": "not applicable: log-likelihood scoring, nothing is generated"}
     manifest: dict[str, Any] = {
         "format": "urn:codesota:run-manifest:1",
@@ -415,6 +420,7 @@ def _manifest(
             "revision": spec.revision if spec.revision else {"unknown": "local directory without a recorded revision"},
             "weights_sha256": model_record["weights_sha256"],
             "trust_remote_code": spec.trust_remote_code,
+            "loader": model_record.get("loader"),
         },
         "inference": {
             "backend": {"name": "lm-evaluation-harness HFLM", "version": lm_eval.__version__},

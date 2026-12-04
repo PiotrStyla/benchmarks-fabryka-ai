@@ -8,6 +8,10 @@ and takes `loglikelihood`, `loglikelihood_rolling` and `generate_until` from `HF
 CLI registration: `python common/slayer_lm.py --install` (once per venv and checkout,
 the `.pth` file stores the path of this `common/`), then
 `lm_eval --model slayer --model_args pretrained=models/slayer-1.06`.
+
+The public runner keeps a self-contained copy in
+``benchmarks/src/codesota/runner/slayer.py``; keep both forward implementations in sync and
+verify with ``benchmarks/tests/test_slayer_runner.py::test_runner_logits_match_research_slayer``.
 """
 
 import json
