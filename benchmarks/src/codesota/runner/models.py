@@ -101,15 +101,19 @@ def resolve_model_root(spec: ModelSpec) -> Path:
 
 
 def is_slayer(spec: ModelSpec) -> bool:
-    """True when the model should be loaded by the Slayer loader."""
+    """True when the model should be loaded by the Slayer loader. For a Hub model under `auto`, only its
+    `config.json` is downloaded to decide, so other models do not fetch more of their repository than `HFLM` does."""
     if spec.loader == "slayer":
         return True
     if spec.loader == "hf":
         return False
     root = spec.path
     if root is None:
+        from huggingface_hub import hf_hub_download
+
+        assert spec.repo is not None
         try:
-            root = model_root(spec)
+            root = Path(hf_hub_download(spec.repo, "config.json", revision=spec.revision)).parent
         except OSError:
             return False
     from codesota.runner.slayer import is_slayer_dir
@@ -119,15 +123,12 @@ def is_slayer(spec: ModelSpec) -> bool:
 
 def load(spec: ModelSpec) -> Any:
     """The lm-eval model object for `spec`."""
-    root = spec.path
-    if spec.loader == "auto" and spec.repo and spec.path is None:
-        root = resolve_model_root(spec)
-    probe = dataclasses.replace(spec, path=root) if root is not None and spec.path is None else spec
-    if is_slayer(probe):
+    if is_slayer(spec):
         from codesota.runner.slayer import load_slayer
 
-        root = root if root is not None else resolve_model_root(spec)
-        return load_slayer(root, device=spec.device, dtype=spec.dtype, bos=spec.bos, max_length=spec.max_length)
+        return load_slayer(
+            resolve_model_root(spec), device=spec.device, dtype=spec.dtype, bos=spec.bos, max_length=spec.max_length
+        )
 
     from lm_eval.models.huggingface import HFLM
 

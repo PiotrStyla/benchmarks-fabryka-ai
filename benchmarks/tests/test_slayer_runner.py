@@ -151,6 +151,31 @@ def test_modelspec_auto_detects_slayer(tmp_path: Path) -> None:
     assert not models.is_slayer(spec_hf)
 
 
+def test_auto_detects_hub_model_from_config_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Hub model under `auto` is classified from its config.json alone, without a full snapshot download."""
+    huggingface_hub = pytest.importorskip("huggingface_hub")
+    slayer_dir = tiny_slayer_dir(tmp_path / "slayer")
+    hf_dir = tmp_path / "hf"
+    hf_dir.mkdir()
+    (hf_dir / "config.json").write_text(json.dumps({"model_type": "llama"}), encoding="utf-8")
+    repos = {"org/slayer": slayer_dir, "org/llama": hf_dir}
+    fetched: list[str] = []
+
+    def hf_hub_download(repo: str, filename: str, revision: str | None = None) -> str:
+        fetched.append(filename)
+        return str(repos[repo] / filename)
+
+    def snapshot_download(*args: Any, **kwargs: Any) -> str:
+        raise AssertionError("auto detection must not download the whole repository")
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", hf_hub_download)
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", snapshot_download)
+    revision = "0" * 40
+    assert models.is_slayer(models.ModelSpec.from_args("org/slayer", revision, device="cpu"))
+    assert not models.is_slayer(models.ModelSpec.from_args("org/llama", revision, device="cpu"))
+    assert fetched == ["config.json", "config.json"]
+
+
 def test_runner_loads_tiny_slayer_and_scores(tmp_path: Path) -> None:
     pytest.importorskip("lm_eval", reason="needs the eval extra: uv sync --extra eval")
 
