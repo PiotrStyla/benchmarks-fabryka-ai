@@ -63,7 +63,12 @@ def _load(name, path):
 def _task_bases(ruler_dir):
     import yaml  # only where the RULER checkout is used; the offline test does not need it
     config = yaml.safe_load((Path(ruler_dir) / "scripts" / "synthetic.yaml").read_text(encoding="utf-8"))
-    return {task: c["task"] for task, c in config.items()}
+    bases = {task: c["task"] for task, c in config.items()}
+    # Exploratory (none_variant.py): the ONERULER "none" wording on niah_single_2's data (arXiv 2503.01996, Figure
+    # 6b). Same generator base, metric and answer budget as `niah`; it is never in run.json's tasks, so the 13-task
+    # headline and per-length means are unchanged.
+    bases["niah_single_2_none"] = "niah"
+    return bases
 
 
 def answer_budgets(ruler_dir):
