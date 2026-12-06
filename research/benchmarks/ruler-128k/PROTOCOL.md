@@ -237,8 +237,8 @@ No pre-registered wording or threshold changes; Amendments 4 and 7 stay as writt
   because the scorer is a substring match with no cap on the answer's length.
 - **Correction of Amendment 7, provenance.** The LFM3-1.7B run was declared as started from d45c3509. Its out dir
   contradicts that: no raw record has `counted_prompt_tokens`, which `predict.py` writes from d45c3509 on;
-  `run.json` has `chat_template_kwargs`, which only `run.sh` up to e7858d51 writes; `run.json` is 8 minutes older
-  than d45c3509. The run is from e7858d51 or earlier (run.sh 99ceb343, predict.py b9d407cb), inferred, not recorded.
+  `run.json` has `chat_template_kwargs`, which only `run.sh` up to 8377fa9a writes; `run.json` is 8 minutes older
+  than d45c3509. The run is from ca6e0254…8377fa9a (run.sh 99ceb343, predict.py b9d407cb), inferred, not recorded.
   Its requests to vLLM were the same, so no number moves.
 - **Two records for one sample.** Amendment 7 called them a rerun's records. `predict.py` sends again only samples
   whose last record has no output, and each of the 173 had one, so why they got a second record is not known.

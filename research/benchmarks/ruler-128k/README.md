@@ -124,7 +124,7 @@ Effective length (longest length with a mean of at least 85.6), with the 13 task
 
 **Provenance.**
 
-- LFM3-1.7B: generation inferred, not recorded: commit `e7858d51`, this commit or an earlier one (ca6e0254, 364fac66): the three carry the same run.sh and predict.py; runner sha256 run.sh `99ceb343`, predict.py `b9d407cb` (inferred from the record schema and run.json time (Amendment 8): none of the 78 raw files has `counted_prompt_tokens`, which predict.py writes on every record from d45c3509 on (predict.py b9d407cb, at ca6e0254-e7858d51, does not); run.json has `chat_template_kwargs`, written by run.sh 99ceb343 (ca6e0254-e7858d51) and not by d45c3509's; run.json is from 04:32:18 UTC, 8 minutes before d45c3509 (04:40:26 UTC). README at 6a1afea0 declared d45c3509, which the data contradict); requests: the same as at d45c3509 for vLLM: model, messages, temperature, top_p, seed and the output limit window minus counted prompt (sent as `max_completion_tokens`, which vLLM reads as `max_tokens`; the margin is 0 on vLLM in both), so no number moves; archives `out/box/ruler-lfm3-1.7b-outputs.tgz` sha256 `704d8c6659a7…`, `out/box/ruler-lfm3-1.7b-data.tar.zst` sha256 `7df06b025aa8…`. Summary: commit `5ea36e09`, runner files differing from it: none.
+- LFM3-1.7B: generation inferred, not recorded: commit `8377fa9a`, ca6e0254…8377fa9a: the five commits carry the same run.sh and predict.py; runner sha256 run.sh `99ceb343`, predict.py `b9d407cb` (inferred from the record schema and run.json time (Amendment 8): none of the 78 raw files has `counted_prompt_tokens`, which predict.py writes on every record from d45c3509 on (predict.py b9d407cb, at ca6e0254…8377fa9a, does not); run.json has `chat_template_kwargs`, written by run.sh 99ceb343 (ca6e0254…8377fa9a) and not by d45c3509's; run.json is from 04:32:18 UTC, 8 minutes before d45c3509 (04:40:26 UTC) and closest to 8377fa9a (04:28:37 UTC), the latest of the five. README at 6a1afea0 declared d45c3509, which the data contradict); requests: the same as at d45c3509 for vLLM: model, messages, temperature, top_p, seed and the output limit window minus counted prompt (sent as `max_completion_tokens`, which vLLM reads as `max_tokens`; the margin is 0 on vLLM in both), so no number moves; archives `out/box/ruler-lfm3-1.7b-outputs.tgz` sha256 `704d8c6659a7…`, `out/box/ruler-lfm3-1.7b-data.tar.zst` sha256 `7df06b025aa8…`. Summary: commit `5ea36e09`, runner files differing from it: none.
   The first summary was written by a summarize.py in no commit (sha256 `d80f85f1…`, tree at `128f7735`, dirty True); summarize.py at `5ea36e09` reproduces it: 0 fields differ outside provenance and warnings, rows identical: True (3900).
 - Bielik 11B v3.1: generation recorded by run.sh (`generation.jsonl`): commit `128f7735`, dirty True. Summary: commit `5ea36e09`, runner files differing from it: none.
   The first summary was written by a summarize.py in no commit (sha256 `d80f85f1…`, tree at `128f7735`, dirty True); summarize.py at `5ea36e09` reproduces it: 0 fields differ outside provenance and warnings, rows identical: True (1900).
@@ -139,7 +139,7 @@ Results files and their sha256 (`results/results.sha256.json`):
 | `results/bielik-11b-v3.1.jsonl.gz` | `95feae39c605fe686f804f9b46ce1fd883a787330b453b06a94a52d56f42613e` |
 | `results/diagnostics.json` | `645834f077745992f5a242452ad4f1da1d2a8f75766f28d5202c1e707a104df1` |
 | `results/hypotheses.json` | `5ce02d8c6fb7e805cb8391094900ad92bb83ee7483370e9ab9c981c7b65b809c` |
-| `results/lfm3-1.7b.json` | `316fb5963465cc7a0de0ec521f72dd1c83fb162980b54ccb70882e3c991bdca3` |
+| `results/lfm3-1.7b.json` | `a99cf1da177d9a45582170ac600df2c6620abba017e200d4a11838e4105ca117` |
 | `results/lfm3-1.7b.jsonl.gz` | `6fbcaaaa2efb9ab1befe1b173e597717211d2002f860f2014f3df4ef9b9097c0` |
 | `results/reproduction.json` | `42cbaf2c1c12597500891049db096b7fd36fac6aa50219240215d7a805603481` |
 | `results/slayer1b-1.09-k70000.json` | `e7cefa0a5aca6e95e902b2b3d5bcfe3c0d336c729a9e8c31b61fc7c48d8e0ea2` |
@@ -199,8 +199,8 @@ Results files and their sha256 (`results/results.sha256.json`):
   sampling read from the pinned `generation_config.json` at summary time, and the input sha256 taken at their first
   summary, not when the files were written; each missing record is a line in the result's `warnings`. What is known
   of their generation is in `provenance.generation_declared` (`declared_provenance.json`, Amendments 7 and 8). The
-  LFM3-1.7B run was declared as started from d45c3509, which its out dir contradicts: it comes from e7858d51 or
-  earlier (run.sh 99ceb343, predict.py b9d407cb), inferred from the record schema (no `counted_prompt_tokens`) and
+  LFM3-1.7B run was declared as started from d45c3509, which its out dir contradicts: it comes from ca6e0254…8377fa9a
+  (run.sh 99ceb343, predict.py b9d407cb), inferred from the record schema (no `counted_prompt_tokens`) and
   the time of run.json (8 minutes before d45c3509). Its requests were the same, so no number moves.
 - **Published results only from committed code** (Amendment 7). The first LFM3-1.7B, Slayer and Bielik summaries
   were written by a `summarize.py` that is in no commit, from a dirty tree; `reproduction.py` shows that
