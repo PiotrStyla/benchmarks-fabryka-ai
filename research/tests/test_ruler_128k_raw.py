@@ -3,8 +3,10 @@
 Imports nothing from benchmarks/ruler-128k (no summarize.py, compare.py, report.py, statystyka.py): it reads
 results/<model-id>.jsonl.gz (one row per sample: task, length, score, closed_think) with gzip and json, recomputes
 the means, the strict means, R1's clustered t, sign count and the mean without the 2 lowest tasks, R3's category
-drops and clustered t, the descriptive R2 table, and the request counts, and compares them with the numbers it
-parses out of README.md with its own regular expressions. A number typed or swapped by hand in the README, or a
+drops and clustered t, the descriptive R2 table (its SE of the difference from the two models' independent
+samples, and its row without the task of the largest gap), R3 without the two retrieval tasks that carry the drop,
+the echo baseline (the whole input, not its last 2000 characters when the out dir is here), and the request
+counts, and compares them with the numbers it parses out of README.md with its own regular expressions. A number typed or swapped by hand in the README, or a
 wrong computation in the benchmark's code, makes it fail.
 Run: python3 tests/test_ruler_128k_raw.py (or pytest).
 """
@@ -14,6 +16,7 @@ import json
 import math
 import re
 import statistics
+import tempfile
 from pathlib import Path
 
 BENCH = Path(__file__).resolve().parents[1] / "benchmarks" / "ruler-128k"
@@ -214,6 +217,169 @@ def references(length):
     return refs
 
 
+# ---- R2's SE of the difference and its row without the largest gap; R3 without two tasks; the echo baseline ----
+
+
+def task_values(model):
+    """length -> task -> [scores] (errors left out): what the SEs below are computed from, no benchmark code."""
+    by = {}
+    for r in rows(model):
+        if r["score"] is not None:
+            by.setdefault(r["length"], {}).setdefault(r["task"], []).append(r["score"])
+    return by
+
+
+def r2_descriptive():
+    """length -> the descriptive R2 row recomputed from the rows: the difference on the shared tasks, its SE from
+    the two models' independent samples (each model's bootstrap, combined in quadrature; `se_bielik_only` is the
+    injected bug, Bielik's bootstrap alone), z, the t across tasks (df = tasks - 1), and the same without the task
+    whose gap is largest (|gap|, ties by name, as compare.py prints it)."""
+    lfm3, bielik = task_values(LFM3), task_values(BIELIK)
+    out = {}
+    for length in (4096, 8192, 16384):
+        shared = sorted(set(lfm3[length]) & set(bielik[length]))
+        gaps = {t: statistics.fmean(bielik[length][t]) - statistics.fmean(lfm3[length][t]) for t in shared}
+        k = len(shared)
+        value = statistics.fmean(gaps.values())
+        se_lfm3 = analytic_se({t: lfm3[length][t] for t in shared})
+        se_bielik = analytic_se({t: bielik[length][t] for t in shared})
+        se = math.hypot(se_lfm3, se_bielik)
+        t = value / (statistics.stdev(gaps.values()) / math.sqrt(k))
+        worst = max(shared, key=lambda name: (abs(gaps[name]), name))
+        rest = {name: gap for name, gap in gaps.items() if name != worst}
+        rest_value = statistics.fmean(rest.values())
+        rest_se = math.hypot(*(analytic_se({t2: d[length][t2] for t2 in rest}) for d in (lfm3, bielik)))
+        out[length] = {"shared": k, "value": value, "se": se, "se_bielik_only": se_bielik, "z": value / se,
+                       "t": t, "df": k - 1, "p": t_two_sided_p(t, k - 1), "worst": worst, "gap": gaps[worst],
+                       "rest_value": rest_value, "rest_se": rest_se, "rest_z": rest_value / rest_se}
+    return out
+
+
+def check_r2_descriptive(text):
+    """The R2 table's SE of the difference (combined, not Bielik's alone), its z, the t across tasks, and the row
+    without the task of the largest gap."""
+    table = section(text, "**R2:", "**R3:")
+    for length, row in r2_descriptive().items():
+        cells = table_row(table, str(length))
+        m = re.fullmatch(rf"{NUMBER} ± {NUMBER}, z = {NUMBER}(?: \([^)]*\))?", cells[3])
+        assert m, (length, cells[3])
+        value, se, z = (float(g) for g in m.groups()[:3])
+        assert close(value, row["value"]) and close(se, row["se"], 0.03) and close(z, row["z"], 0.05), (length, cells[3])
+        m = re.fullmatch(rf"t = {NUMBER} \((\d+)\), p {NUMBER}", cells[4])
+        assert m, (length, cells[4])
+        assert close(float(m.group(1)), row["t"]) and int(m.group(2)) == row["df"], (length, cells[4])
+        assert close(float(m.group(3)), row["p"], 0.01), (length, cells[4])
+        m = re.fullmatch(rf"without (\S+) \({NUMBER}\): {NUMBER} ± {NUMBER}, z = {NUMBER}", cells[5])
+        assert m, (length, cells[5])
+        assert m.group(1) == row["worst"], (length, m.group(1), row["worst"])
+        assert close(float(m.group(2)), row["gap"], 0.02), (length, cells[5])
+        assert close(float(m.group(3)), row["rest_value"]) and close(float(m.group(4)), row["rest_se"], 0.03) \
+            and close(float(m.group(5)), row["rest_z"], 0.05), (length, cells[5])
+
+
+def sample_se(short, long, tasks):
+    """SE of the unweighted mean of `tasks`, samples within tasks, the two lengths independent."""
+    k = len(tasks)
+    return math.sqrt(sum(statistics.pvariance(short[t]) / len(short[t])
+                         + statistics.pvariance(long[t]) / len(long[t]) for t in tasks)) / k
+
+
+def r3_without_two():
+    """R3 without the 2 retrieval tasks that carry the drop: which two, their share of it, the retrieval drop on
+    the remaining 6, and tracing minus that drop with the sample-level SE (the two category SEs in quadrature)."""
+    short, long = task_values(LFM3)[4096], task_values(LFM3)[131072]
+    drops = {t: statistics.fmean(short[t]) - statistics.fmean(long[t]) for t in RETRIEVAL}
+    worst = sorted(drops, key=lambda name: (-drops[name], name))[:2]
+    rest = [t for t in RETRIEVAL if t not in worst]
+    retrieval = statistics.fmean(drops[t] for t in rest)
+    tracing = statistics.fmean(short["vt"]) - statistics.fmean(long["vt"])
+    se = math.hypot(sample_se(short, long, rest), sample_se(short, long, ["vt"]))
+    return {"tasks": worst, "of": len(RETRIEVAL), "share": sum(drops[t] for t in worst) / sum(drops.values()),
+            "retrieval": retrieval, "value": tracing - retrieval, "se": se}
+
+
+def check_r3_without_two(text):
+    """The R3 bullet's clause without the two tasks: the two names, their share, the retrieval drop, and tracing
+    minus retrieval with its sample-level SE."""
+    row = r3_without_two()
+    m = re.search(rf"rests on {len(row['tasks'])} of {row['of']} retrieval tasks \((.*): (\d+)% of it\); "
+                  rf"without them retrieval drops {NUMBER} and tracing - retrieval is {NUMBER} ± {NUMBER} "
+                  rf"\(sample-level SE\)", text)
+    assert m, "R3 without-two clause"
+    assert m.group(1) == ", ".join(row["tasks"]), (m.group(1), row["tasks"])
+    assert int(m.group(2)) == round(row["share"] * 100), (m.group(2), row["share"])
+    assert close(float(m.group(3)), row["retrieval"]), (m.group(3), row["retrieval"])
+    assert close(float(m.group(4)), row["value"]) and close(float(m.group(5)), row["se"], 0.03), (m.groups(), row)
+
+
+def echo_means(root=OUT, tail=None):
+    """length -> mean over tasks of the score an output equal to the sample's input gets, from the RULER data of
+    `root`; `tail` keeps only the last N characters (the injected bug uses 2000). Empty without that data."""
+    out = {}
+    for length in LENGTHS:
+        if not (root / str(length) / "data").is_dir():
+            continue
+        means = {}
+        for path in sorted((root / str(length) / "data").glob("*/validation.jsonl")):
+            scores = []
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    s = json.loads(line)
+                    answer = s["input"] if tail is None else s["input"][-tail:]
+                    scores.append(score(path.parent.name, postprocess(answer), s["outputs"]))
+            means[path.parent.name] = statistics.fmean(scores)
+        out[str(length)] = statistics.fmean(means.values())
+    return out
+
+
+def check_echo(text):
+    """The Baselines sentence: the echo rule scores what the whole input scores. Pinned to diagnostics.json always,
+    and to the raw RULER data (and away from the last-2000-characters value) where the out dir is here."""
+    m = re.search(r"an output that echoes the input \(LFM3-1\.7B's samples\) scores (.*?), because", text)
+    assert m, "echo sentence"
+    printed = {int(f.group(2)): float(f.group(1)) for f in re.finditer(rf"{NUMBER} at (\d+)", m.group(1))}
+    diag = json.loads((BENCH / "results" / "diagnostics.json").read_text(encoding="utf-8"))["lfm3-1.7b"]
+    for length, cell in diag["echo_baseline"]["per_length"].items():
+        assert close(printed[int(length)], cell["mean"]), (length, printed.get(int(length)), cell["mean"])
+        # the whole input holds every reference by construction, so the rule must score ~100; the injected bug (the
+        # input's last 2000 characters) falls far below that, and this line catches it without the out dir
+        assert printed[int(length)] >= 99.0, (length, printed[int(length)], "echo scored a truncated input")
+    whole, tail = echo_means(), echo_means(tail=2000)
+    for length, value in whole.items():
+        assert close(printed[int(length)], value, 0.05), (length, printed[int(length)], value)
+        assert abs(printed[int(length)] - tail[length]) > 1.0, (length, "README carries the last-2000 value")
+    return len(printed)
+
+
+def test_r2_descriptive_se_and_without_largest():
+    check_r2_descriptive(readme())
+
+
+def test_r3_without_the_two_tasks():
+    check_r3_without_two(readme())
+
+
+def test_echo_baseline_is_the_whole_input():
+    n = check_echo(readme())
+    print(f"test_echo_baseline_is_the_whole_input: {n} lengths pinned to diagnostics.json"
+          + ("" if echo_means() else " (the out dir's RULER data is not here; the last-2000 value not compared)"))
+
+
+def test_the_echo_bug_last_2000_chars_is_rejected():
+    """The injected bug (echo scored on the input's last 2000 characters) must be rejected: on a fixture whose
+    reference sits at the start of the input, the whole input scores 100 and its tail 0."""
+    with tempfile.TemporaryDirectory() as tmp:
+        data = Path(tmp) / "4096" / "data" / "niah_single_2"
+        data.mkdir(parents=True)
+        needle = "1234567"
+        sample = {"index": 0, "outputs": [needle],
+                  "input": "The special magic number for foo is: " + needle + ". " + "filler " * 1000}
+        (data / "validation.jsonl").write_text(json.dumps(sample) + "\n", encoding="utf-8")
+        whole, tail = echo_means(Path(tmp)), echo_means(Path(tmp), tail=2000)
+        assert whole["4096"] == 100.0 and tail["4096"] == 0.0, (whole, tail)
+        assert not close(tail["4096"], whole["4096"])
+
+
 @functools.lru_cache(maxsize=None)
 def variant_scores(length=131072):
     """name -> task -> scores of LFM3-1.7B at `length` under the exploratory rescorings; the answer-cut ones only
@@ -368,9 +534,37 @@ def test_a_swapped_number_fails():
     if means is not None:
         swaps.append((lambda t: check_first_record(t, means),
                       bump(text, r"With the first record instead the mean at 4096 is (\d+\.\d+)", 0.10)))
+    table = section(text, "**R2:", "**R3:")
+    for length in (4096, 8192, 16384):  # R2: the SE of the difference and the row without the largest gap
+        cells = table_row(table, str(length))
+        se = re.search(rf"± {NUMBER}, z", cells[3]).group(1)
+        swaps.append((check_r2_descriptive, bump(text, rf"\| {length} \|.*?± ({re.escape(se)}), z", 0.10)))
+        value = re.search(rf": ({NUMBER}) ±", cells[5]).group(1)
+        swaps.append((check_r2_descriptive,
+                      bump(text, rf"\| {length} \|.*?without \S+ \(\d+\.\d+\): ({re.escape(value)}) ±", 0.10)))
+    swaps.append((check_echo, bump(text, r"echoes the input \(LFM3-1\.7B's samples\) scores (99\.54) at 4096", 0.10)))
+    swaps.append((check_r3_without_two, bump(text, r"without them retrieval drops (1\.00) and", 0.10)))
+    swaps.append((check_r3_without_two, bump(text, r"tracing - retrieval is (-0\.20) ± 1\.09", 0.10)))
     for i, (check, changed) in enumerate(swaps):
         assert changed != text, i
         assert fails(check, changed), f"swap {i} was not caught"
+    # the two injected bugs must be caught: R2's SE from Bielik's bootstrap alone, and echo on the last 2000 chars
+    table = section(text, "**R2:", "**R3:")
+    for length, row in r2_descriptive().items():
+        cells = table_row(table, str(length))
+        se = re.search(rf"± {NUMBER}, z", cells[3]).group(1)
+        changed = text.replace(cells[3], cells[3].replace(f"± {se}, z", f"± {row['se_bielik_only']:.2f}, z"), 1)
+        assert changed != text and fails(check_r2_descriptive, changed), ("bug: Bielik-only SE", length)
+    tail = echo_means(tail=2000)
+    if tail:
+        changed = text
+        for length, value in tail.items():
+            m = re.search(rf"{NUMBER} at {length}\b", changed)
+            changed = changed[:m.start()] + f"{value:.2f} at {length}" + changed[m.end():]
+        assert changed != text and fails(check_echo, changed), "bug: echo on the last 2000 characters"
+    else:
+        print("test_a_swapped_number_fails: no out/_box/lfm3-1.7b here, the echo bug mutant not run "
+              "(test_the_echo_bug_last_2000_chars_is_rejected covers the formula)")
 
 
 if __name__ == "__main__":
