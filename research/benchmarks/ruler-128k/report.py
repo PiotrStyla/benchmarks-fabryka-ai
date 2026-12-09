@@ -25,13 +25,25 @@ BEGIN = "<!-- report.py: generated from results/ by `python3 report.py`; edit re
 END = "<!-- /report.py -->"
 MODELS = {"lfm3-1.7b": "LFM3-1.7B", "bielik-11b-v3.1": "Bielik 11B v3.1",
           "slayer1b-1.09-k70000": "Slayer 1B 1.09, update 70 000"}
+# Exploratory models outside the 13-task protocol and the published three-model table (PROTOCOL.md, Amendment 10).
+# Each row appears only when both result files exist, so a checkout without that run renders the README unchanged.
+EXPLORATORY_MODELS = {"slayer1b-1.12": "Slayer 1B 1.12, step 4 630 (32k), exploratory"}
+
+
+def models(results_dir=None):
+    results_dir = Path(results_dir or RESULTS)
+    return {**MODELS, **{m: label for m, label in EXPLORATORY_MODELS.items()
+                         if (results_dir / f"{m}.json").is_file() and (results_dir / f"{m}.jsonl.gz").is_file()}}
+
+
+def files(models_):
+    return [f"{m}{ext}" for m in models_ for ext in (".json", ".jsonl.gz")] + [
+        "hypotheses.json", "diagnostics.json", "reproduction.json"]
 LENGTHS = [4096, 8192, 16384, 32768, 65536, 131072]
 # Bielik's template with its defaults on a one-sentence message, counted locally (run.sh, API_MARGIN comment; the API
 # billed about 1065 in ../ifeval): the provider system prompt each Bielik request carries
 PROVIDER_PROMPT_TOKENS = 1057
 TASKS = 13
-FILES = [f"{m}{ext}" for m in MODELS for ext in (".json", ".jsonl.gz")] + [
-    "hypotheses.json", "diagnostics.json", "reproduction.json"]
 ANSWER_CUT = "answer cut to RULER's answer budget (about 0.75 words per token)"  # diagnostics.py control variant
 
 
@@ -44,13 +56,15 @@ def fp(p):
 
 
 def load(results_dir):
-    provenance.check(results_dir, FILES, provenance.RESULTS, "report.py", add_unrecorded=False)
-    data = {name: json.loads((results_dir / name).read_text(encoding="utf-8")) for name in FILES if name.endswith(".json")}
+    models_ = models(results_dir)
+    provenance.check(results_dir, files(models_), provenance.RESULTS, "report.py", add_unrecorded=False)
+    data = {name: json.loads((results_dir / name).read_text(encoding="utf-8"))
+            for name in files(models_) if name.endswith(".json")}
     rows = {}
-    for m in MODELS:
+    for m in models_:
         with gzip.open(results_dir / f"{m}.jsonl.gz", "rt", encoding="utf-8") as f:
             rows[m] = [json.loads(line) for line in f]
-    return data, rows
+    return data, rows, models_
 
 
 def thinking(result):
@@ -70,7 +84,10 @@ def serving(result):
         return f"Fabryka AI API, hidden provider system prompt (#277); prompts counted with {weights}"
     if s["serving"].startswith("vLLM"):
         return f"{s['serving']}, {weights}"
-    return f"{s['serving']}, greedy, {weights} `wagi_70000.pt`, converted"
+    # 1.09 is a converted training checkpoint; other Slayer checkpoints (1.12) are exports and say so themselves
+    if "wagi_" in s["weights"]:
+        return f"{s['serving']}, greedy, {weights} `wagi_70000.pt`, converted"
+    return f"{s['serving']}, greedy, {weights} {' '.join(s['weights'].split()[3:])}"
 
 
 def tasks_of(entry):
@@ -89,12 +106,12 @@ def cell(entry):
     return f"{f2(entry['score'])} ± {f2(entry['stderr'])}{partial}"
 
 
-def results_section(data, rows):
+def results_section(data, rows, models_):
     out = ["## Results", "",
            "| model | thinking mode | serving | output limit | score at 131072 | strict | n | lengths measured (tasks) "
            "| date |", "|---|---|---|---|---|---|---|---|---|"]
     cut = data["diagnostics.json"]["lfm3-1.7b"]["control_variants"]["variants"][ANSWER_CUT]
-    for m, label in MODELS.items():
+    for m, label in models_.items():
         r = data[f"{m}.json"]
         score = f"{f2(r['score'])} ± {f2(r['stderr'])}" if r["score"] is not None else f"null: {r['reason']}"
         if m == "lfm3-1.7b":
@@ -121,16 +138,16 @@ def results_section(data, rows):
             "(Amendment 4): an output without `</think>` scores 0, only where the generation prompt opens a "
             "reasoning block.", "",
             "| model | scoring | " + " | ".join(map(str, LENGTHS)) + " |", "|---" * (len(LENGTHS) + 2) + "|"]
-    for m in MODELS:
+    for m in models_:
         metrics = data[f"{m}.json"]["other_metrics"]
         out.append(f"| {m} | pre-registered | " + " | ".join(cell(metrics["per_length"].get(str(x))) for x in LENGTHS)
                    + " |")
         if metrics["strict"].get("applies"):
             out.append(f"| {m} | strict | " + " | ".join(cell(metrics["strict"]["per_length"].get(str(x)))
                                                        for x in LENGTHS) + " |")
-    requests = {m: sum(r["score"] is not None for r in rows[m]) for m in MODELS}
+    requests = {m: sum(r["score"] is not None for r in rows[m]) for m in models_}
     out += ["", "| model | requests scored (rows in `.jsonl.gz`) | errors |", "|---|---|---|"]
-    out += [f"| {m} | {requests[m]} | {sum(r['score'] is None for r in rows[m])} |" for m in MODELS]
+    out += [f"| {m} | {requests[m]} | {sum(r['score'] is None for r in rows[m])} |" for m in models_]
     out += ["", f"Each of Bielik's {requests['bielik-11b-v3.1']} requests carries the provider system prompt, about "
                 f"{PROVIDER_PROMPT_TOKENS} tokens by the local count: about "
                 f"{requests['bielik-11b-v3.1'] * PROVIDER_PROMPT_TOKENS / 1e6:.1f}M prompt tokens on top of RULER's input."]
@@ -238,7 +255,7 @@ def r2_block(h, diag):
     part, reach = hay["pinned_part"], hay["per_model"]
     longest = max(v["max_chars"] for per_length in reach.values() for v in per_length.values())
     out.append(f"- The essay text the models were asked about is the same: every essay haystack of "
-               + ", ".join(f"{MODELS[m]} ({sum(v['samples'] for v in x.values())} samples, "
+               + ", ".join(f"{MODELS.get(m, m)} ({sum(v['samples'] for v in x.values())} samples, "
                            f"{sum(v['outside'] for v in x.values())} outside)" for m, x in reach.items())
                + f" is a prefix of the 49 GitHub essays at `{haystack.COMMIT[:8]}` (sha256 `{part['sha256'][:8]}`) that "
                f"RULER's downloader puts first in the file; the longest uses {longest} of their "
@@ -306,10 +323,10 @@ def notes_block(diag):
     return out
 
 
-def provenance_block(data):
+def provenance_block(data, models_):
     out = ["**Provenance.**", ""]
     rep = data["reproduction.json"]
-    for m in MODELS:
+    for m in models_:
         p = data[f"{m}.json"]["provenance"]
         code = p["summarize"]["code"]
         if p.get("generation"):
@@ -326,7 +343,7 @@ def provenance_block(data):
                    + "; archives " + ", ".join(f"`{k}` sha256 `{v[:12]}…`" for k, v in g["archives_sha256"].items()))
         else:
             gen = p["generation_reason"]
-        out.append(f"- {MODELS[m]}: generation {gen}. Summary: commit `{code['commit'][:8]}`"
+        out.append(f"- {models_[m]}: generation {gen}. Summary: commit `{code['commit'][:8]}`"
                    + (f", runner files differing from it: {code['uncommitted_runner_files'] or 'none'}"
                       if "uncommitted_runner_files" in code else f", dirty {code['dirty']} (runner files not listed)")
                    + ".")
@@ -347,9 +364,9 @@ def manifest_block(results_dir):
 
 
 def render(results_dir=RESULTS):
-    data, rows = load(Path(results_dir))
+    data, rows, models_ = load(Path(results_dir))
     h, diag = data["hypotheses.json"], data["diagnostics.json"]
-    lines = [BEGIN, *results_section(data, rows), "", "## Hypotheses", "",
+    lines = [BEGIN, *results_section(data, rows, models_), "", "## Hypotheses", "",
              "`python3 compare.py` evaluates PROTOCOL.md as amended and writes `results/hypotheses.json`; "
              "`python3 diagnostics.py` the exploratory checks in `results/diagnostics.json`. Holm runs over the three "
              "hypotheses (m = 3) whether or not they could be decided.", "",
@@ -358,7 +375,7 @@ def render(results_dir=RESULTS):
              "(Provenance), and a failed control. The verdict and outcome columns say what the pre-registered rules "
              "give on these data.", "",
              *control_block(h, diag), "", *hypotheses_table(h), "", *r1_block(h), "", *r2_block(h, diag), "",
-             *r3_block(h), "", *notes_block(diag), "", *provenance_block(data), "", *manifest_block(Path(results_dir)),
+             *r3_block(h), "", *notes_block(diag), "", *provenance_block(data, models_), "", *manifest_block(Path(results_dir)),
              END]
     return "\n".join(lines) + "\n"
 

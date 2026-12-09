@@ -809,7 +809,23 @@ def test_readme_block_is_generated_from_the_results_files():
     swapped = text.replace("| 71.69 ± 0.93 |", "| 71.68 ± 0.93 |", 1)
     assert swapped != text and Rp.block_of(swapped) != block
     # every results file is in the manifest the block lists
-    assert all(f"`results/{name}`" in block for name in Rp.FILES)
+    assert all(f"`results/{name}`" in block for name in Rp.files(Rp.models()))
+
+
+def test_exploratory_model_row_appears_only_with_its_results():
+    """Slayer 1.12 is a fourth, exploratory row rendered only when both its result files exist (PROTOCOL.md,
+    Amendment 10); without them the published README stays byte for byte the same."""
+    import report as Rp
+    assert "slayer1b-1.12" not in Rp.models()  # no 1.12 run in the published results dir
+    with tempfile.TemporaryDirectory() as d:
+        results = Path(d) / "results"
+        results.mkdir()
+        (results / "slayer1b-1.12.json").write_text("{}", encoding="utf-8")
+        assert "slayer1b-1.12" not in Rp.models(results)  # both files are needed
+        (results / "slayer1b-1.12.jsonl.gz").write_bytes(b"")
+        assert Rp.models(results)["slayer1b-1.12"].startswith("Slayer 1B 1.12")
+        assert {"slayer1b-1.12.json", "slayer1b-1.12.jsonl.gz"} <= set(Rp.files(Rp.models(results)))
+        assert set(Rp.models(results)) == set(Rp.MODELS) | {"slayer1b-1.12"}
 
 
 def test_compare_checks_result_sha256():

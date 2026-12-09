@@ -264,3 +264,61 @@ pre-registered wording, threshold or number changes.
 - **R1-R3 are read as descriptive**, not as confirmatory verdicts: 50 samples per task, generation provenance of
   LFM3-1.7B and Slayer inferred or declared, and a failed control. The verdict columns keep what the pre-registered
   rules give.
+
+## Amendment 10 (2026-12-09)
+
+**Written after the published results and the provenance correction (PR #378), before any Slayer 1.12 output.** It
+adds an exploratory Slayer row. No pre-registered wording, threshold or published number changes; the LFM3-1.7B,
+Bielik and Slayer 1.09 rows stand.
+
+- **Model.** `slayer1b-1.12`: `SlayerLab/Slayer1B-1.12-checkpoints` @ `01bb10d7`, `step-04630` — the exported
+  `model.safetensors` (sha256 `e4145adb…`), `config.json` (`20b5435b…`) and `tokenizer.json` (`0640d3bd…`), each
+  checked against the step directory's `SHA256SUMS`. 948,083,731 parameters, 20 layers, 16 query heads and 4
+  key/value heads, a 32 768-token window and RoPE theta 4,000,000. It is a base model, served as the 1.09 row:
+  RULER's raw prompt, one BOS, greedy and RULER's per-task answer budget.
+- **Loader.** The GQA forward of the trainer that produced these weights (`train_gpt_ref_r23.py`, named and hashed
+  in the checkpoint's `config.json`) is implemented in `research/common/slayer_model.py` and accepted by
+  `slayer_lm.py` (PR #380). Key/value heads go through QK-norm, RoPE and value residual and are repeated onto the
+  query-head groups, as in that trainer. MHA checkpoints (1.06–1.11) keep the previous path bit for bit; the frozen
+  official reference and a new GQA reference cover both.
+- **Lengths.** 4096, 8192, 16384 and 32768: the window this checkpoint holds. 65536 and 131072 are `null` with the
+  fit reason, as 8192–131072 are for 1.09. The headline at 131072 stays `null`; the 13-task mean is reported per length.
+- **Protocol and scoring unchanged.** The 13 tasks, 50 samples, seed 20261122, RULER's own `string_match_all` /
+  `string_match_part`, pre-registered and strict scoring, and the same `run.sh` → `predict`/`summarize` path. Slayer's
+  raw prompt does not open a reasoning block, so strict scoring does not apply, as for 1.09.
+- **Status: exploratory and not comparable to published RULER numbers.** The checkpoint card states that no weights
+  licence has been declared; until SlayerLab does, results stay in `out/` or, if committed, as a fourth row that
+  `report.py` renders only when its result files exist (`EXPLORATORY_MODELS`), never inside the three-model table.
+  R1–R3 and the control concern LFM3-1.7B and Bielik and are not computed for this row. The model card's own
+  long-context retrieval (exact match, 40 items per cell) is a different scorer and is not used here.
+
+## Amendment 11 (2026-12-09, revised 2026-12-10)
+
+**Written before any Slayer 1.12 output, revised before the first output of the fixed case.** It records the
+arithmetic of this one row. No pre-registered wording, threshold or published number changes.
+
+- **Precision: bfloat16, pinned in the case.** The checkpoint's `config.json` has no `torch_dtype`, and
+  `benchmarks/docs/methodology.md` loads such a model in bfloat16 ("not set: bfloat16, our decision"). The
+  `slayer1b-1.12` case sets `SLAYER_DTYPE=bfloat16` itself, so a run cannot inherit another dtype from the
+  environment; `run.sh` records it in `settings.serving`.
+- **The methodology's float16 check was run, and float16 is refused.** That file allows float16 for a
+  bfloat16-trained model only after a check on a few hundred items shows no inf, NaN or empty outputs. Here it does
+  not: every float16 answer is empty (600 of 600 items at 4096, where `qa_2`'s generator timed out, and 650 of 650 at
+  each of 8192, 16384 and 32768: 2 550 in all, each with `finish_reason` stop and 0 stored tokens), because
+  layer 4 of the forward overflows to inf (the residual stream reaches about 2.3e3 after layer 3, the MLP product
+  about 2.1e3, then inf), and the logits are NaN with both the memory-efficient kernel and PyTorch's math backend.
+  bfloat16 over the same prompt is clean. The check belongs to this amendment: an fp16 rerun of this row repeats it
+  before any number is quoted.
+- **Attention: blockwise, float32 scores and softmax, model-dtype values.** Below sm_80 bfloat16 has no attention
+  kernel, and PyTorch's math fallback materializes [B, H, T, T] (32k: `Tried to allocate 4.00 GiB` with 2.68 GiB
+  free on an 8 GB card). The case pins `SLAYER_SDPA=chunked` and `SLAYER_SDPA_MATMUL=float32`
+  (`slayer_predict.py`): keys upcast once, one query block at a time, scores and softmax in float32, the value
+  product in the model dtype; `run.sh` records it in `settings.attention`. The swap was checked against the stock
+  backend as an implementation equivalence, not a sample comparison (no sampling error applies here): on
+  CPU the blockwise path equals float32 scaled-dot-product attention exactly; at 4096 on two prompts (3968 and 3280
+  tokens) 3930/3968 and 3245/3280 argmaxes agree, the largest absolute logit deviation is 1.63 on logits within about
+  12, and 0.4 on a cached step; at 32768 the prefill takes 81.9 s with a 6.16 GB peak and decoding 0.049 s/token on an
+  8 GB RTX 2070 SUPER. No float16 arithmetic is used anywhere in the row.
+- **Scope.** Tokenizer, prompt, sampling (greedy), answer budget, tasks, samples, seed and scorer are unchanged; only
+  the attention implementation differs from stock torch. Both it and the dtype are fixed in the case rather than
+  inherited. The row stays exploratory (Amendment 10) and gated on a declared weights licence.

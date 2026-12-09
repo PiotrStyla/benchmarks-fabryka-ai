@@ -6,6 +6,8 @@
 #                     (`hf auth login`), for its tokenizer and chat template.
 #   slayer1b-1.09-k70000  Linux + NVIDIA GPU: Slayer 1.09 at update 70 000 (PROTOCOL.md, Amendment 2) through
 #                     research/common/slayer_lm.py, raw prompt, greedy
+#   slayer1b-1.12     Linux + NVIDIA GPU: Slayer 1.12 (32k context, GQA) at step 4 630 (PROTOCOL.md, Amendment 10),
+#                     exported safetensors from the checkpoint archive, no conversion
 # The protocol (models, revisions, tasks, lengths, samples, seeds, settings) is PROTOCOL.md; this script only
 # carries it out. Steps for each length the model can hold: RULER data generation with the model's tokenizer
 # (scripts/data/prepare.py), generation (predict.py or slayer_predict.py), RULER scoring (scripts/eval/evaluate.py),
@@ -40,6 +42,14 @@ FABRYKA_BASE_URL="${FABRYKA_BASE_URL:-https://fabryka.ai}"
 API_MARGIN=256
 
 SEED=20261122
+# Slayer weights dtype and attention, recorded in settings.serving / settings.attention. Defaults for rows that fit
+# stock torch; a case may pin them (slayer1b-1.12 does, PROTOCOL.md Amendment 11), so a row cannot inherit another
+# arithmetic from the environment.
+SLAYER_DTYPE="${SLAYER_DTYPE:-bfloat16}"
+# auto: torch SDPA; chunked: blockwise scores in float32 (GPUs below sm_80 have no bf16 attention kernel).
+SLAYER_SDPA="${SLAYER_SDPA:-auto}"
+# chunked attention only: model (matmuls in the model dtype), float32, or float16 (tensor cores before Ampere).
+SLAYER_SDPA_MATMUL="${SLAYER_SDPA_MATMUL:-model}"
 NUM_SAMPLES=50
 TEMPERATURE=0.6
 TOP_P=0.95
@@ -47,6 +57,8 @@ TASKS=(niah_single_1 niah_single_2 niah_single_3 niah_multikey_1 niah_multikey_2
        niah_multivalue niah_multiquery vt cwe fwe qa_1 qa_2)
 LENGTHS=(4096 8192 16384 32768 65536 131072)
 
+# Per-model variables the run.json heredoc reads; empty for the models that do not use them (set -u).
+CKPT=""; CKPT_SHA256=""; TEMPLATE_REPO=""; TEMPLATE_REVISION=""; SUBDIR=""; CONFIG_SHA256=""; TOKENIZER_SHA256=""
 case "$MODEL" in
   lfm3-1.7b)
     MODE=vllm; REPO="LiquidAI/LFM3-1.7B"; REVISION="1da06bec6a819da10b54c67e5c90972b46d81871"; CONTEXT=262144 ;;
@@ -62,7 +74,21 @@ case "$MODEL" in
     TEMPLATE_REPO="SlayerLab/Slayer1B-1.08"; TEMPLATE_REVISION="5f854a0cc7160594d54d1788d37a44e8ebabe16c"
     MODEL_SHA256="b9e31fc953af44638fd64ca163dd8d5658cfe02928445fa9a412f11a618bb24e"  # converted model.safetensors
     CONTEXT=4096 ;;
-  *) echo "unknown model-id: $MODEL (lfm3-1.7b | bielik-11b-v3.1 | slayer1b-1.09-k70000)" >&2
+  slayer1b-1.12)
+    # PROTOCOL.md, Amendment 10: the 32k context-extension run. The checkpoint archive ships the exported
+    # config.json + model.safetensors + tokenizer.json (weights only, no optimizer state), so no konwertuj.py;
+    # every file is checked against the sha256 in its step directory SHA256SUMS.
+    MODE=slayer; REPO="SlayerLab/Slayer1B-1.12-checkpoints"; REVISION="01bb10d7903c0b7505cbe0b23570f215ecc79d89"
+    SUBDIR="step-04630"
+    MODEL_SHA256="e4145adb616946589625d47bcb911943f8cf2dcce254f42cff8150ef3ca8ee1c"
+    CONFIG_SHA256="20b5435b0f934c6a50cdd4e8f2bd142fe6bab4edb1e0be3da744cf445cbf90f0"
+    TOKENIZER_SHA256="0640d3bd3674d7a6e59c540d945a2ad275a12e1bcaeb6007c37a90751f9815dd"
+    # Pinned here, not inherited: config.json has no torch_dtype, so the methodology loads bfloat16 (its "not set"
+    # default), and the methodology's float16 check fails on this checkpoint (PROTOCOL.md, Amendment 11). bf16 has no
+    # attention kernel below sm_80, so the blockwise path with float32 scores; bf16 values everywhere.
+    SLAYER_DTYPE=bfloat16; SLAYER_SDPA=chunked; SLAYER_SDPA_MATMUL=float32
+    CONTEXT=32768 ;;
+  *) echo "unknown model-id: $MODEL (lfm3-1.7b | bielik-11b-v3.1 | slayer1b-1.09-k70000 | slayer1b-1.12)" >&2
      exit 2 ;;
 esac
 # The API runs on Fabryka's own GPUs: 2 requests at a time, as in ../ifeval/run.sh.
@@ -151,13 +177,18 @@ json_dir = Path(sys.argv[2])
 sources = {f: hashlib.sha256((json_dir / f).read_bytes()).hexdigest()
            for f in ["PaulGrahamEssays.json", "squad.json", "hotpotqa.json", "english_words.json"]}
 mode = "$MODE"
-settings = {"weights": "$REPO @ $REVISION${CKPT:+ $CKPT (sha256 $CKPT_SHA256), converted with research/tools/konwertuj.py against $TEMPLATE_REPO @ $TEMPLATE_REVISION to model.safetensors sha256 $MODEL_SHA256}",
-            "context_window": $CONTEXT, "seed": $SEED}
+weights = "$REPO @ $REVISION"
+if "$SUBDIR":
+    weights += " $SUBDIR (model.safetensors sha256 $MODEL_SHA256; exported checkpoint, no conversion)"
+elif "$CKPT":
+    weights += " $CKPT (sha256 $CKPT_SHA256), converted with research/tools/konwertuj.py against $TEMPLATE_REPO "
+    weights += "@ $TEMPLATE_REVISION to model.safetensors sha256 $MODEL_SHA256"
+settings = {"weights": weights, "context_window": $CONTEXT, "seed": $SEED}
 chat = dict(prompt="RULER input + answer prefix as one user message, model chat template with its defaults",
             temperature=$TEMPERATURE, top_p=$TOP_P, scored="text after the last </think>")
 if mode == "slayer":
-    settings.update(serving="research/common/slayer_lm.py, bfloat16", prompt="RULER raw prompt (base template), BOS",
-                    temperature=0.0, max_tokens="RULER per-task answer budget")
+    settings.update(serving="research/common/slayer_lm.py, $SLAYER_DTYPE", prompt="RULER raw prompt (base template), BOS",
+                    temperature=0.0, max_tokens="RULER per-task answer budget", attention="$SLAYER_SDPA (matmul $SLAYER_SDPA_MATMUL)")
 elif mode == "vllm":
     settings.update(serving="vLLM $VLLM_VERSION, bfloat16", max_tokens="context window minus templated input", **chat)
 else:
@@ -183,7 +214,19 @@ if [[ "$MODE" == slayer ]]; then
     uv pip install -q --python "$VENV_SLAYER/bin/python" --index-url "$TORCH_INDEX" --reinstall-package torch torch
   fi
   WEIGHTS="$CACHE/$MODEL"
-  if ! sha256_is "$MODEL_SHA256" "$WEIGHTS/model.safetensors"; then
+  if [[ -n "$SUBDIR" ]]; then
+    # Exported weights: copy the step directory as it is; each file is checked against the sha256 in its SHA256SUMS.
+    if ! sha256_is "$MODEL_SHA256" "$WEIGHTS/model.safetensors"; then
+      rm -rf "$WEIGHTS"
+      "$VENV_SLAYER/bin/python" -c "from huggingface_hub import snapshot_download as s; s('$REPO', revision='$REVISION', local_dir='$WEIGHTS', allow_patterns=['$SUBDIR/*'])"
+      mv "$WEIGHTS/$SUBDIR/"* "$WEIGHTS/" && rmdir "$WEIGHTS/$SUBDIR"
+    fi
+    for pair in "model.safetensors $MODEL_SHA256" "config.json $CONFIG_SHA256" "tokenizer.json $TOKENIZER_SHA256"; do
+      file="${pair%% *}"; want="${pair##* }"
+      sha256_is "$want" "$WEIGHTS/$file" || {
+        echo "STOP: $WEIGHTS/$file is not $want (PROTOCOL.md, Amendment 10)" >&2; exit 1; }
+    done
+  elif ! sha256_is "$MODEL_SHA256" "$WEIGHTS/model.safetensors"; then
     rm -rf "$WEIGHTS" "$WEIGHTS.ckpt" "$WEIGHTS.wzorzec"
     "$VENV_SLAYER/bin/python" -c "from huggingface_hub import hf_hub_download as h; h('$REPO', '$CKPT', revision='$REVISION', local_dir='$WEIGHTS.ckpt')"
     "$VENV_SLAYER/bin/python" -c "from huggingface_hub import snapshot_download as s; s('$TEMPLATE_REPO', revision='$TEMPLATE_REVISION', local_dir='$WEIGHTS.wzorzec', allow_patterns=['model.safetensors', 'config.json', 'tokenizer.json'])"
@@ -194,12 +237,12 @@ if [[ "$MODE" == slayer ]]; then
     sha256_is "$MODEL_SHA256" "$WEIGHTS/model.safetensors" || {
       echo "STOP: converted $WEIGHTS/model.safetensors is not $MODEL_SHA256 (PROTOCOL.md, Amendment 2)" >&2; exit 1; }
   fi
-  # Slayer's config.json has no model_type, so AutoTokenizer cannot load the converted directory; this one holds
-  # only its tokenizer.json, loaded as PreTrainedTokenizerFast (the same class research/common/slayer_lm.py uses).
-  mkdir -p "$CACHE/slayer-tokenizer"
-  cp "$WEIGHTS/tokenizer.json" "$CACHE/slayer-tokenizer/tokenizer.json"
-  echo '{"tokenizer_class": "PreTrainedTokenizerFast"}' > "$CACHE/slayer-tokenizer/tokenizer_config.json"
-  TOKENIZER="$CACHE/slayer-tokenizer"
+  # Slayer's config.json has no model_type, so AutoTokenizer cannot load the model directory; this one holds only its
+  # tokenizer.json, loaded as PreTrainedTokenizerFast (the same class research/common/slayer_lm.py uses).
+  TOKENIZER="$CACHE/slayer-tokenizer-$MODEL"
+  mkdir -p "$TOKENIZER"
+  cp "$WEIGHTS/tokenizer.json" "$TOKENIZER/tokenizer.json"
+  echo '{"tokenizer_class": "PreTrainedTokenizerFast"}' > "$TOKENIZER/tokenizer_config.json"
 else
   TOKENIZER="$("$PY" -c "
 from huggingface_hub import snapshot_download as s
@@ -213,7 +256,7 @@ fi
 PREPARE_TIMEOUT="${PREPARE_TIMEOUT:-1200}"   # seconds
 RUN_LENGTHS=""
 for L in "${LENGTHS[@]}"; do
-  if (( L > CONTEXT )) || [[ "$MODE" == slayer && "$L" != 4096 ]]; then
+  if (( L > CONTEXT )); then
     mkdir -p "$OUT/$L"
     printf '{"reason": "the %s-token context window does not hold a %s-token RULER sample"}\n' "$CONTEXT" "$L" \
       > "$OUT/$L/skip.json"
@@ -260,7 +303,7 @@ if [[ -z "$RUN_LENGTHS" ]]; then
 elif [[ "$MODE" == slayer ]]; then
   for L in $RUN_LENGTHS; do
     "$VENV_SLAYER/bin/python" "$HERE/slayer_predict.py" --weights "$WEIGHTS" --length-dir "$OUT/$L" \
-      --tasks "${TASKS[@]}" --ruler-dir "$RULER_DIR"
+      --tasks "${TASKS[@]}" --ruler-dir "$RULER_DIR" --dtype "$SLAYER_DTYPE" --sdpa "$SLAYER_SDPA" --sdpa-matmul "$SLAYER_SDPA_MATMUL"
   done
 elif [[ "$MODE" == api ]]; then
   # The API has no /tokenize: predict.py counts each templated prompt with Bielik's own tokenizer and template.
