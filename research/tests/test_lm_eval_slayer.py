@@ -96,11 +96,11 @@ def _weights(cfg, seed):
     return w
 
 
-def _model_dir(tmp, questions, weights=None):
+def _model_dir(tmp, questions, weights=None, **overrides):
     model_dir = Path(tmp)
     vocab = _tokenizer(model_dir, questions)
     cfg = {"n_layer": 2, "n_head": 4, "n_embd": 32, "vocab": vocab, "block": 512,
-           "norm_eps": 1e-6, "rope_theta": 10000.0, "value_residual": True}
+           "norm_eps": 1e-6, "rope_theta": 10000.0, "value_residual": True, **overrides}
     (model_dir / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
     save_file((weights or _weights)(cfg, seed=0), model_dir / "model.safetensors")
     return model_dir
@@ -125,12 +125,13 @@ def reference_weights(cfg, seed):
         return 1.0 + 0.3 * torch.randn(n, generator=g)
     n, d, hd = cfg["n_layer"], cfg["n_embd"], cfg["n_embd"] // cfg["n_head"]
     ffn = int(round(cfg.get("ffn_mult", 1.5) * d))
+    kv_d = (int(cfg.get("kv_heads") or 0) or cfg["n_head"]) * hd  # r23 GQA: qkv rows d + 2*K*hd, 3d for MHA
     w = {"tok.weight": torch.randn(cfg["vocab"], d, generator=g), "lnf.weight": gain(d)}
     for i in range(n):
         p = f"blocks.{i}."
         w[p + "ln1.weight"] = gain(d)
         w[p + "ln2.weight"] = gain(d)
-        w[p + "qkv.weight"] = r(3 * d, d) * 3.0
+        w[p + "qkv.weight"] = r(d + 2 * kv_d, d) * 3.0
         w[p + "q_norm.weight"] = gain(hd)
         w[p + "k_norm.weight"] = gain(hd)
         w[p + "proj.weight"] = r(d, d)
@@ -142,11 +143,11 @@ def reference_weights(cfg, seed):
     return w
 
 
-def reference_model_dir(tmp):
+def reference_model_dir(tmp, cfg=None):
     """Directory in the Slayer format with the weights the frozen reference logits were computed on."""
     model_dir = Path(tmp)
     vocab = _tokenizer(model_dir, _questions())
-    cfg = dict(REFERENCE_CFG, vocab=vocab)
+    cfg = dict(cfg or REFERENCE_CFG, vocab=vocab)
     (model_dir / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
     save_file(reference_weights(cfg, seed=1), model_dir / "model.safetensors")
     return model_dir, cfg
@@ -159,6 +160,26 @@ def test_forward_matches_official_reference():
         model_dir, cfg = reference_model_dir(tmp)
         assert cfg == ref["config"], "reference config changed, rerun tests/make_slayer_reference.py"
         slayer = slayer_model.Slayer(model_dir, device="cpu")
+        logits = slayer.logits(torch.tensor(ref["ids"]))
+    expected = torch.tensor(ref["logits"])
+    assert logits.shape == expected.shape, (logits.shape, expected.shape)
+    diff = (logits - expected).abs().max().item()
+    assert diff < 1e-4, diff
+
+
+REFERENCE_GQA = COMMON_DIR / "tests" / "data" / "slayer_gqa_reference_logits.json"
+# r23 GQA: the same tiny model with 2 key/value heads (n_head 4), the head ratio the 1.12 export uses (16 / 4).
+REFERENCE_GQA_CFG = dict(REFERENCE_CFG, kv_heads=2)
+
+
+def test_forward_matches_official_reference_gqa():
+    """`slayer_model.py` against the official r23 GPT class with GQA, frozen by make_slayer_reference.py --gqa."""
+    ref = json.loads(REFERENCE_GQA.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as tmp:
+        model_dir, cfg = reference_model_dir(tmp, REFERENCE_GQA_CFG)
+        assert cfg == ref["config"], "reference config changed, rerun tests/make_slayer_reference.py --gqa"
+        slayer = slayer_model.Slayer(model_dir, device="cpu")
+        assert (slayer.n_head, slayer.n_kv) == (4, 2)
         logits = slayer.logits(torch.tensor(ref["ids"]))
     expected = torch.tensor(ref["logits"])
     assert logits.shape == expected.shape, (logits.shape, expected.shape)
@@ -354,7 +375,8 @@ def test_rejects_config_keys_slayer_model_does_not_implement():
         model_dir = _model_dir(tmp, _questions())
         cfg_file = model_dir / "config.json"
         cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
-        for key, value in (("logit_cap", 30.0), ("loop", 2), ("rope_style", "half"), ("kv_heads", 2)):
+        # kv_heads 3 does not divide n_head 4: the r23 rule is 0 (MHA), n_head, or a divisor of n_head
+        for key, value in (("logit_cap", 30.0), ("loop", 2), ("rope_style", "half"), ("kv_heads", 3)):
             cfg_file.write_text(json.dumps(dict(cfg, **{key: value})), encoding="utf-8")
             try:
                 _lm(model_dir, 1)
@@ -362,9 +384,10 @@ def test_rejects_config_keys_slayer_model_does_not_implement():
                 assert key in str(e), e
             else:
                 raise AssertionError(f"{key}={value} was silently ignored")
-        cfg_file.write_text(json.dumps(dict(cfg, logit_cap=0.0, loop=1, rope_style="interleaved", kv_heads=4)),
-                            encoding="utf-8")
-        _lm(model_dir, 1)
+        for kv in (2, 4):  # r23 GQA (2 key/value heads) and MHA (4) are loadable
+            cfg_file.write_text(json.dumps(dict(cfg, logit_cap=0.0, loop=1, rope_style="interleaved", kv_heads=kv)),
+                                encoding="utf-8")
+            _lm(model_dir, 1)
 
 
 def test_ewaluuj_model_id_without_repo():

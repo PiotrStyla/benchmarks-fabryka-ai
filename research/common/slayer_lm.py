@@ -180,7 +180,8 @@ def _slayer_cfg(pretrained, subfolder=""):
     unsupported = sorted(k for k, ok in SUPPORTED_DEFAULTS.items() if k in raw and not ok(raw[k], raw))
     if unsupported:
         raise ValueError(f"SlayerLM: config.json sets {', '.join(unsupported)}, which slayer_model.py does not "
-                         "implement (the official GPT class does), so the logits would be wrong")
+                         "implement: the logits would be wrong (the official trainer computes them differently or "
+                         "refuses the value)")
     return raw
 
 
@@ -192,7 +193,8 @@ SUPPORTED_DEFAULTS = {
     "loop": lambda v, c: v == 1,
     "rope_style": lambda v, c: v == "interleaved",
     "rope_dims": lambda v, c: not v,
-    "kv_heads": lambda v, c: v in (0, c.get("n_head")),
+    "kv_heads": lambda v, c: v in (0, c.get("n_head")) or (isinstance(v, int) and 0 < v < c.get("n_head", 0)
+                                                           and c["n_head"] % v == 0),
     "emb_dim": lambda v, c: not v,
     "mixer_layout": lambda v, c: not v or set(v) == {"A"},
     "imha_t": lambda v, c: not v,

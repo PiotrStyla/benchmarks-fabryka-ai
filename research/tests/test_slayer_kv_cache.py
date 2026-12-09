@@ -23,8 +23,9 @@ class _NoCache:
         return getattr(self.s, name)
 
 
-def _slayer(tmp):
-    return slayer_model.Slayer(base._model_dir(tmp, base._questions(), weights=base.reference_weights), device="cpu")
+def _slayer(tmp, **overrides):
+    return slayer_model.Slayer(base._model_dir(tmp, base._questions(), weights=base.reference_weights, **overrides),
+                               device="cpu")
 
 
 def _prompts(slayer):
@@ -43,20 +44,31 @@ def _incremental(slayer, ids, chunks):
     return torch.cat(out)
 
 
+def _check_cached_vs_full(slayer):
+    for rope, qk_after in (("gptj", False), ("neox", False), ("gptj", True)):
+        slayer.rope, slayer.qk_po_rope = rope, qk_after
+        for ids in _prompts(slayer):
+            full = slayer.logits(torch.tensor([ids]))[0]
+            n = len(ids)
+            # one token at a time, then a prefill and multi-token chunks (explicit mask with an offset)
+            for chunks in ([1] * n, [n], [max(1, n // 3), n - max(1, n // 3)] if n > 1 else [n]):
+                diff = (_incremental(slayer, ids, chunks) - full).abs().max().item()
+                assert diff < 1e-4, (rope, qk_after, n, chunks, diff)
+            last = slayer.krok(torch.tensor([ids]), [])[0]
+            assert (last - full[-1]).abs().max().item() < 1e-4
+
+
 def test_cached_logits_match_full_forward():
     with tempfile.TemporaryDirectory() as tmp:
-        slayer = _slayer(tmp)
-        for rope, qk_after in (("gptj", False), ("neox", False), ("gptj", True)):
-            slayer.rope, slayer.qk_po_rope = rope, qk_after
-            for ids in _prompts(slayer):
-                full = slayer.logits(torch.tensor([ids]))[0]
-                n = len(ids)
-                # one token at a time, then a prefill and multi-token chunks (explicit mask with an offset)
-                for chunks in ([1] * n, [n], [max(1, n // 3), n - max(1, n // 3)] if n > 1 else [n]):
-                    diff = (_incremental(slayer, ids, chunks) - full).abs().max().item()
-                    assert diff < 1e-4, (rope, qk_after, n, chunks, diff)
-                last = slayer.krok(torch.tensor([ids]), [])[0]
-                assert (last - full[-1]).abs().max().item() < 1e-4
+        _check_cached_vs_full(_slayer(tmp))
+
+
+def test_cached_logits_match_full_forward_gqa():
+    """r23 GQA (kv_heads 2): the cache holds K key/value heads, repeated before SDPA at every step."""
+    with tempfile.TemporaryDirectory() as tmp:
+        slayer = _slayer(tmp, kv_heads=2)
+        assert (slayer.n_head, slayer.n_kv) == (4, 2)
+        _check_cached_vs_full(slayer)
 
 
 def test_cache_respects_block():
