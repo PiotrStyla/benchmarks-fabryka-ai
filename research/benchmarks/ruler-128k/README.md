@@ -198,7 +198,7 @@ Results files and their sha256 (`results/results.sha256.json`):
   (920787d4, as declared) predate this: their results have `provenance.generation: null` with the reason, the
   sampling read from the pinned `generation_config.json` at summary time, and the input sha256 taken at their first
   summary, not when the files were written; each missing record is a line in the result's `warnings`. What is known
-  of their generation is in `provenance.generation_declared` (`declared_provenance.json`, Amendments 7 and 8). The
+  of their generation is in `provenance.generation_declared` (`declared_provenance.json`, Amendments 7, 8 and 10). The
   LFM3-1.7B run was declared as started from d45c3509, which its out dir contradicts: it comes from ca6e0254…8377fa9a
   (run.sh 99ceb343, predict.py b9d407cb), inferred from the record schema (no `counted_prompt_tokens`) and
   the time of run.json (8 minutes before d45c3509). Its requests were the same, so no number moves.

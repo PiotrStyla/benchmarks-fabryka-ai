@@ -542,9 +542,9 @@ def test_a_swapped_number_fails():
         value = re.search(rf": ({NUMBER}) ±", cells[5]).group(1)
         swaps.append((check_r2_descriptive,
                       bump(text, rf"\| {length} \|.*?without \S+ \(\d+\.\d+\): ({re.escape(value)}) ±", 0.10)))
-    swaps.append((check_echo, bump(text, r"echoes the input \(LFM3-1\.7B's samples\) scores (99\.54) at 4096", 0.10)))
-    swaps.append((check_r3_without_two, bump(text, r"without them retrieval drops (1\.00) and", 0.10)))
-    swaps.append((check_r3_without_two, bump(text, r"tracing - retrieval is (-0\.20) ± 1\.09", 0.10)))
+    swaps.append((check_echo, bump(text, rf"echoes the input \(LFM3-1\.7B's samples\) scores {NUMBER} at 4096", 0.10)))
+    swaps.append((check_r3_without_two, bump(text, rf"without them retrieval drops {NUMBER} and", 0.10)))
+    swaps.append((check_r3_without_two, bump(text, rf"tracing - retrieval is {NUMBER} ± {NUMBER}", 0.10)))
     for i, (check, changed) in enumerate(swaps):
         assert changed != text, i
         assert fails(check, changed), f"swap {i} was not caught"
