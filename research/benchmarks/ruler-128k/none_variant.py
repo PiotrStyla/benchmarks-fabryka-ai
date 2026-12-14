@@ -1,4 +1,4 @@
-"""The ONERULER "none" wording as a separate exploratory task (arXiv 2503.01996, Figure 6b).
+"""The ONERULER "none" wording as a separate exploratory task (arXiv 2503.01996, Figure 1b).
 
 ONERULER shows that telling the model "if no such number exists, answer 'none'" — even when the needle is always
 present — drops aggregate NIAH accuracy by ~32% at 128K: models turn overcautious and answer "none" although the

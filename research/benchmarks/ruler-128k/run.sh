@@ -72,6 +72,11 @@ case "$MODEL" in
   *) echo "unknown model-id: $MODEL (lfm3-1.7b | bielik-11b-v3.1 | slayer1b-1.09-k70000)" >&2
      exit 2 ;;
 esac
+# The "none" pass (none_variant.py) reuses predict.py; slayer_predict.py has no such task, so a Slayer row refuses it.
+if [[ -n "$WITH_NONE" && "$MODE" == slayer ]]; then
+  echo "--none is not available for $MODEL: slayer_predict.py does not generate the none task" >&2
+  exit 2
+fi
 # The API runs on Fabryka's own GPUs: 2 requests at a time, as in ../ifeval/run.sh.
 if [[ "$MODE" == api ]]; then CONCURRENCY="${CONCURRENCY:-2}"; else CONCURRENCY="${CONCURRENCY:-32}"; fi
 
