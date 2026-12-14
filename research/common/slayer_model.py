@@ -6,7 +6,10 @@ obie implementacje forward muszą pozostać zgodne. Weryfikacja:
 
 Architektura z config.json: pre-norm RMSNorm, fused qkv, qk_norm per głowa, RoPE (theta 500k),
 SwiGLU, value residual (skalar `vr_lambda` w blokach 1..N-1 miesza V bloku z V bloku 0),
-wagi tied tok/head, bez biasów i bez logit cap. Szczegóły, których config nie rozstrzyga
+wagi tied tok/head, bez biasów i bez logit cap. GQA (`kv_heads`, r23 trainer): K głów kluczy/wartości
+powtarzanych `repeat_interleave` na grupy głów zapytań, zgodnie z `train_gpt_ref_r23.py` (1.12).
+Kopia w `benchmarks/src/codesota/runner/slayer.py` obsługuje tylko MHA i przy `kv_heads` różnym od
+`n_head` kończy się błędem (nie liczy cichych błędnych logitów). Szczegóły, których config nie rozstrzyga:
 (styl RoPE, wzór value residual), są parametrami `wariant`; właściwy wybieramy po najniższym
 BPB na WikiText-2 i zgodności z byte_ppl 1.06 opublikowanym w Space (1,846).
 
@@ -50,6 +53,13 @@ class Slayer(torch.nn.Module):
         c = self.cfg
         self.n_layer, self.n_head, self.d = c["n_layer"], c["n_head"], c["n_embd"]
         self.hd = self.d // self.n_head
+        # r23 GQA, as config.json and train_gpt_ref_r23.py: `kv_heads` absent, 0 or n_head = MHA (qkv d -> 3d,
+        # unchanged); a divisor K < n_head = K key/value heads (qkv d -> d + 2*K*hd), repeated onto n_head groups.
+        kv = int(c.get("kv_heads") or 0) or self.n_head
+        if kv < 0 or kv > self.n_head or self.n_head % kv:
+            raise ValueError(f"Slayer: config kv_heads={c.get('kv_heads')}: 0 (MHA) or a divisor of n_head "
+                             f"{self.n_head}")
+        self.n_kv, self.kv_repeat, self.kv_d = kv, self.n_head // kv, kv * self.hd
         self.eps = c["norm_eps"]
         self.blok = c["block"]
         self.bos = self.BOS
@@ -108,10 +118,10 @@ class Slayer(torch.nn.Module):
         for i in range(self.n_layer):
             p = f"blocks.{i}."
             h = rmsnorm(x, w[p + "ln1.weight"], self.eps)
-            q, k, v = (h @ w[p + "qkv.weight"].T).split(self.d, -1)
+            q, k, v = (h @ w[p + "qkv.weight"].T).split([self.d, self.kv_d, self.kv_d], -1)
             q = q.view(B, T, self.n_head, self.hd).transpose(1, 2)
-            k = k.view(B, T, self.n_head, self.hd).transpose(1, 2)
-            v = v.view(B, T, self.n_head, self.hd).transpose(1, 2)
+            k = k.view(B, T, self.n_kv, self.hd).transpose(1, 2)
+            v = v.view(B, T, self.n_kv, self.hd).transpose(1, 2)
             if self.cfg.get("value_residual"):
                 if v0 is None:
                     v0 = v
@@ -138,6 +148,9 @@ class Slayer(torch.nn.Module):
                     cache[i] = (k, v)
                 else:
                     cache.append((k, v))
+            if self.kv_repeat > 1:  # r23 GQA: K/V heads repeated onto query-head groups after RoPE/value residual
+                k = k.repeat_interleave(self.kv_repeat, dim=1)
+                v = v.repeat_interleave(self.kv_repeat, dim=1)
             if P == 0:
                 a = F.scaled_dot_product_attention(q, k, v, is_causal=True, scale=self.skala)
             else:
