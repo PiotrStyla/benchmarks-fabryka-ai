@@ -126,6 +126,51 @@ def keep(text, task_config):
     return text.strip()
 
 
+def none_length_dir(root, none_records):
+    """One length of the none pass after `none_variant.py prepare`: 3 samples, the base task right on all of them,
+    and the none task's records as given."""
+    import none_variant as N
+    base = root / "base" / "4096"
+    (base / "data" / N.BASE_TASK).mkdir(parents=True)
+    (base / "data" / N.BASE_TASK / "validation.jsonl").write_text("".join(
+        json.dumps({"index": i, "input": f"question {i}?", "outputs": [f"{i}{i}{i}"]}) + "\n" for i in range(3)))
+    (base / "raw").mkdir()
+    (base / "raw" / f"{N.BASE_TASK}.jsonl").write_text("".join(
+        json.dumps({"index": i, "output": f"<think>x</think>{i}{i}{i}"}) + "\n" for i in range(3)))
+    none = root / "none" / "4096"
+    N.prepare(base, none)
+    (none / "raw" / f"{N.NONE_TASK}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in none_records))
+    return none
+
+
+def test_none_variant_prepares_pairs_and_scores_the_drop():
+    """none_variant.py: `prepare` appends the "none" sentence to the base questions and carries the base data and raw
+    outputs over; `score` pairs the two tasks by index over the samples both answered (an error record and a missing
+    sample are not pairs), and gives the drop, its paired SE, z and a verdict; with fewer than 2 pairs it reports
+    `undetermined` with the reason instead of numbers."""
+    import none_variant as N
+    scorer, R.scorer = R.scorer, lambda ruler_dir: (keep, {N.BASE_TASK: match_all})  # no RULER checkout here
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            none = none_length_dir(Path(d), [{"index": 0, "output": "none"}, {"index": 1, "output": "111"},
+                                             {"index": 2, "error": "timeout"}])
+            questions = [json.loads(line)["input"] for line in
+                         (none / "data" / N.NONE_TASK / "validation.jsonl").read_text().splitlines()]
+            assert questions == [f"question {i}?{N.NONE_SENTENCE}" for i in range(3)]
+            r = N.score(none, "unused")
+            assert r["n"] == 2 and r["answered"] == {"base": 3, "none": 3, "paired": 2}
+            assert (r["base_score"], r["none_score"], r["drop"]) == (100.0, 50.0, 50.0)
+            assert r["se"] > 0 and abs(r["z"] - r["drop"] / r["se"]) < 0.05
+            assert r["verdict"] in {"clear", "likely", "noise"}
+            assert json.loads((none / "none_comparison.json").read_text()) == r
+        with tempfile.TemporaryDirectory() as d:
+            r = N.score(none_length_dir(Path(d), [{"index": 0, "output": "none"}]), "unused")
+            assert r["n"] == 1 and r["verdict"] == "undetermined" and r["drop"] is None
+            assert "fewer than 2" in r["reason"]
+    finally:
+        R.scorer = scorer
+
+
 def test_answer_is_text_after_last_think():
     assert answer_text("<think>a</think>b</think> 42") == " 42"
     assert answer_text("no reasoning 42") == "no reasoning 42"

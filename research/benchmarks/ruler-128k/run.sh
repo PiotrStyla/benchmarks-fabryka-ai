@@ -18,10 +18,17 @@
 set -euo pipefail
 export PYTHONUTF8=1
 
-MODEL="${1:?usage: bash run.sh <model-id> [--limit N]}"
+MODEL="${1:?usage: bash run.sh <model-id> [--limit N] [--none]}"
 shift
 LIMIT=""
-if [[ "${1:-}" == "--limit" ]]; then LIMIT="${2:?--limit needs N}"; fi
+WITH_NONE=""
+while (($#)); do
+  case "$1" in
+    --limit) LIMIT="${2:?--limit needs N}"; shift 2 ;;
+    --none)  WITH_NONE=1; shift ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CACHE="$HERE/.cache"
@@ -91,6 +98,11 @@ case "$MODEL" in
   *) echo "unknown model-id: $MODEL (lfm3-1.7b | bielik-11b-v3.1 | slayer1b-1.09-k70000 | slayer1b-1.12-k4630)" >&2
      exit 2 ;;
 esac
+# The "none" pass (none_variant.py) reuses predict.py; slayer_predict.py has no such task, so a Slayer row refuses it.
+if [[ -n "$WITH_NONE" && "$MODE" == slayer ]]; then
+  echo "--none is not available for $MODEL: slayer_predict.py does not generate the none task" >&2
+  exit 2
+fi
 # The API runs on Fabryka's own GPUs: 2 requests at a time, as in ../ifeval/run.sh.
 if [[ "$MODE" == api ]]; then CONCURRENCY="${CONCURRENCY:-2}"; else CONCURRENCY="${CONCURRENCY:-32}"; fi
 
@@ -298,6 +310,19 @@ done
 "$PY" "$HERE/provenance.py" generation "$OUT"
 PREDICT=("$PY" "$HERE/predict.py" --model "$MODEL" --tasks "${TASKS[@]}" --seed "$SEED" --temperature "$TEMPERATURE"
          --top-p "$TOP_P" --concurrency "$CONCURRENCY" --ruler-dir "$RULER_DIR")
+# The exploratory ONERULER "none" wording (none_variant.py): generated and scored in $OUT-none, never in $OUT, so
+# the 13-task data, scoring and headline are untouched. Runs only when --none is given.
+PREDICT_NONE=("$PY" "$HERE/predict.py" --model "$MODEL" --tasks niah_single_2_none --seed "$SEED" --temperature "$TEMPERATURE"
+              --top-p "$TOP_P" --concurrency "$CONCURRENCY" --ruler-dir "$RULER_DIR")
+none_pass() {  # none_pass <base-url> [--extra predict.py args...]
+  local base_url="$1"; shift
+  for L in $RUN_LENGTHS; do
+    [[ -f "$OUT/$L/skip.json" ]] && continue
+    "$PY" "$HERE/none_variant.py" prepare "$OUT/$L" "$OUT-none/$L"
+    "${PREDICT_NONE[@]}" --base-url "$base_url" --length-dir "$OUT-none/$L" "$@"
+    "$PY" "$HERE/none_variant.py" score "$OUT-none/$L" --ruler-dir "$RULER_DIR"
+  done
+}
 if [[ -z "$RUN_LENGTHS" ]]; then
   :
 elif [[ "$MODE" == slayer ]]; then
@@ -313,6 +338,10 @@ elif [[ "$MODE" == api ]]; then
       --tokenizer "$TOKENIZER" --context "$CONTEXT" --margin "$API_MARGIN" --max-retries 30 \
       ${PAUSE_MIN:+--pause-min "$PAUSE_MIN"}
   done
+  if [[ -n "$WITH_NONE" ]]; then
+    none_pass "$FABRYKA_BASE_URL" --api-key-env FABRYKA_API_KEY --tokenizer "$TOKENIZER" --context "$CONTEXT" \
+      --margin "$API_MARGIN" --max-retries 30 ${PAUSE_MIN:+--pause-min "$PAUSE_MIN"}
+  fi
 else
   [[ -d "$VENV_VLLM" ]] || uv venv -q --python 3.12 "$VENV_VLLM"
   uv pip install -q --python "$VENV_VLLM/bin/python" "vllm==$VLLM_VERSION" "transformers==$VLLM_TRANSFORMERS"
@@ -335,6 +364,9 @@ else
   for L in $RUN_LENGTHS; do
     "${PREDICT[@]}" --base-url "http://localhost:$PORT" --length-dir "$OUT/$L"
   done
+  if [[ -n "$WITH_NONE" ]]; then
+    none_pass "http://localhost:$PORT"
+  fi
   kill $VLLM_PID 2>/dev/null || true
 fi
 # api_events on this call's generation.jsonl line: counts of <length>/api-events.jsonl written since it started
