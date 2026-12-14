@@ -6,7 +6,7 @@
 #                     (`hf auth login`), for its tokenizer and chat template.
 #   slayer1b-1.09-k70000  Linux + NVIDIA GPU: Slayer 1.09 at update 70 000 (PROTOCOL.md, Amendment 2) through
 #                     research/common/slayer_lm.py, raw prompt, greedy
-#   slayer1b-1.12     Linux + NVIDIA GPU: Slayer 1.12 (32k context, GQA) at step 4 630 (PROTOCOL.md, Amendment 10),
+#   slayer1b-1.12-k4630  Linux + NVIDIA GPU: Slayer 1.12 (32k context, GQA) at step 4 630 (PROTOCOL.md, Amendment 11),
 #                     exported safetensors from the checkpoint archive, no conversion
 # The protocol (models, revisions, tasks, lengths, samples, seeds, settings) is PROTOCOL.md; this script only
 # carries it out. Steps for each length the model can hold: RULER data generation with the model's tokenizer
@@ -43,7 +43,7 @@ API_MARGIN=256
 
 SEED=20261122
 # Slayer weights dtype and attention, recorded in settings.serving / settings.attention. Defaults for rows that fit
-# stock torch; a case may pin them (slayer1b-1.12 does, PROTOCOL.md Amendment 11), so a row cannot inherit another
+# stock torch; a case may pin them (slayer1b-1.12-k4630 does, PROTOCOL.md Amendment 12), so a row cannot inherit another
 # arithmetic from the environment.
 SLAYER_DTYPE="${SLAYER_DTYPE:-bfloat16}"
 # auto: torch SDPA; chunked: blockwise scores in float32 (GPUs below sm_80 have no bf16 attention kernel).
@@ -74,8 +74,8 @@ case "$MODEL" in
     TEMPLATE_REPO="SlayerLab/Slayer1B-1.08"; TEMPLATE_REVISION="5f854a0cc7160594d54d1788d37a44e8ebabe16c"
     MODEL_SHA256="b9e31fc953af44638fd64ca163dd8d5658cfe02928445fa9a412f11a618bb24e"  # converted model.safetensors
     CONTEXT=4096 ;;
-  slayer1b-1.12)
-    # PROTOCOL.md, Amendment 10: the 32k context-extension run. The checkpoint archive ships the exported
+  slayer1b-1.12-k4630)
+    # PROTOCOL.md, Amendment 11: the 32k context-extension run. The checkpoint archive ships the exported
     # config.json + model.safetensors + tokenizer.json (weights only, no optimizer state), so no konwertuj.py;
     # every file is checked against the sha256 in its step directory SHA256SUMS.
     MODE=slayer; REPO="SlayerLab/Slayer1B-1.12-checkpoints"; REVISION="01bb10d7903c0b7505cbe0b23570f215ecc79d89"
@@ -84,11 +84,11 @@ case "$MODEL" in
     CONFIG_SHA256="20b5435b0f934c6a50cdd4e8f2bd142fe6bab4edb1e0be3da744cf445cbf90f0"
     TOKENIZER_SHA256="0640d3bd3674d7a6e59c540d945a2ad275a12e1bcaeb6007c37a90751f9815dd"
     # Pinned here, not inherited: config.json has no torch_dtype, so the methodology loads bfloat16 (its "not set"
-    # default), and the methodology's float16 check fails on this checkpoint (PROTOCOL.md, Amendment 11). bf16 has no
+    # default), and the methodology's float16 check fails on this checkpoint (PROTOCOL.md, Amendment 12). bf16 has no
     # attention kernel below sm_80, so the blockwise path with float32 scores; bf16 values everywhere.
     SLAYER_DTYPE=bfloat16; SLAYER_SDPA=chunked; SLAYER_SDPA_MATMUL=float32
     CONTEXT=32768 ;;
-  *) echo "unknown model-id: $MODEL (lfm3-1.7b | bielik-11b-v3.1 | slayer1b-1.09-k70000 | slayer1b-1.12)" >&2
+  *) echo "unknown model-id: $MODEL (lfm3-1.7b | bielik-11b-v3.1 | slayer1b-1.09-k70000 | slayer1b-1.12-k4630)" >&2
      exit 2 ;;
 esac
 # The API runs on Fabryka's own GPUs: 2 requests at a time, as in ../ifeval/run.sh.
@@ -224,7 +224,7 @@ if [[ "$MODE" == slayer ]]; then
     for pair in "model.safetensors $MODEL_SHA256" "config.json $CONFIG_SHA256" "tokenizer.json $TOKENIZER_SHA256"; do
       file="${pair%% *}"; want="${pair##* }"
       sha256_is "$want" "$WEIGHTS/$file" || {
-        echo "STOP: $WEIGHTS/$file is not $want (PROTOCOL.md, Amendment 10)" >&2; exit 1; }
+        echo "STOP: $WEIGHTS/$file is not $want (PROTOCOL.md, Amendment 11)" >&2; exit 1; }
     done
   elif ! sha256_is "$MODEL_SHA256" "$WEIGHTS/model.safetensors"; then
     rm -rf "$WEIGHTS" "$WEIGHTS.ckpt" "$WEIGHTS.wzorzec"

@@ -814,18 +814,51 @@ def test_readme_block_is_generated_from_the_results_files():
 
 def test_exploratory_model_row_appears_only_with_its_results():
     """Slayer 1.12 is a fourth, exploratory row rendered only when both its result files exist (PROTOCOL.md,
-    Amendment 10); without them the published README stays byte for byte the same."""
+    Amendment 11); without them the published README stays byte for byte the same."""
     import report as Rp
-    assert "slayer1b-1.12" not in Rp.models()  # no 1.12 run in the published results dir
+    m = "slayer1b-1.12-k4630"
+    assert m not in Rp.models()  # no 1.12 run in the published results dir
     with tempfile.TemporaryDirectory() as d:
         results = Path(d) / "results"
         results.mkdir()
-        (results / "slayer1b-1.12.json").write_text("{}", encoding="utf-8")
-        assert "slayer1b-1.12" not in Rp.models(results)  # both files are needed
-        (results / "slayer1b-1.12.jsonl.gz").write_bytes(b"")
-        assert Rp.models(results)["slayer1b-1.12"].startswith("Slayer 1B 1.12")
-        assert {"slayer1b-1.12.json", "slayer1b-1.12.jsonl.gz"} <= set(Rp.files(Rp.models(results)))
-        assert set(Rp.models(results)) == set(Rp.MODELS) | {"slayer1b-1.12"}
+        (results / f"{m}.json").write_text("{}", encoding="utf-8")
+        assert m not in Rp.models(results)  # both files are needed
+        (results / f"{m}.jsonl.gz").write_bytes(b"")
+        assert Rp.models(results)[m].startswith("Slayer 1B 1.12")
+        assert {f"{m}.json", f"{m}.jsonl.gz"} <= set(Rp.files(Rp.models(results)))
+        assert set(Rp.models(results)) == set(Rp.MODELS) | {m}
+
+
+def test_chunked_attention_matches_sdpa():
+    """`slayer_predict.chunked_attention`, which the whole Slayer 1.12 row runs on (PROTOCOL.md, Amendment 12), against
+    torch's scaled_dot_product_attention on fixed random inputs: a causal prefill over several query blocks, the
+    cached step's offset mask (`slayer_model.py`: `ones(T, P + T).tril(P)`), a single-token step without a mask, in
+    float32 and in bfloat16 with float32 and model-dtype matmuls. Needs torch and lm-eval (slayer_lm), so the light CI
+    job skips it."""
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("lm_eval")
+    import slayer_predict as SP
+    sdpa = torch.nn.functional.scaled_dot_product_attention
+    g = torch.Generator().manual_seed(20261214)
+
+    def qkv(tq, tk, dtype):
+        return [torch.randn(2, 4, t, 16, generator=g).to(dtype) for t in (tq, tk, tk)]
+
+    past, step = 50, 7
+    mask = torch.ones(step, past + step, dtype=torch.bool).tril(past)
+    for dtype, mm, tol in ((torch.float32, None, 1e-5), (torch.bfloat16, torch.float32, 2e-2),
+                           (torch.bfloat16, None, 5e-2)):
+        for (tq, tk), kwargs, chunk in (((70, 70), {"is_causal": True}, 32),
+                                        ((step, past + step), {"attn_mask": mask}, 3),
+                                        ((1, past), {}, 256)):
+            q, k, v = qkv(tq, tk, dtype)
+            expected = sdpa(q.float(), k.float(), v.float(), **kwargs)
+            got = SP.chunked_attention(q, k, v, chunk=chunk, mm_dtype=mm, **kwargs)
+            assert got.dtype == dtype and got.shape == expected.shape
+            diff = (got.float() - expected).abs().max().item()
+            assert diff < tol, (dtype, mm, tq, tk, diff)
+    with pytest.raises(NotImplementedError):
+        SP.chunked_attention(*qkv(4, 4, torch.float32), dropout_p=0.1)
 
 
 def test_compare_checks_result_sha256():

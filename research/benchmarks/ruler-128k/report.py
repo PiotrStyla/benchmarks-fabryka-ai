@@ -25,9 +25,9 @@ BEGIN = "<!-- report.py: generated from results/ by `python3 report.py`; edit re
 END = "<!-- /report.py -->"
 MODELS = {"lfm3-1.7b": "LFM3-1.7B", "bielik-11b-v3.1": "Bielik 11B v3.1",
           "slayer1b-1.09-k70000": "Slayer 1B 1.09, update 70 000"}
-# Exploratory models outside the 13-task protocol and the published three-model table (PROTOCOL.md, Amendment 10).
+# Exploratory models outside the 13-task protocol and the published three-model table (PROTOCOL.md, Amendment 11).
 # Each row appears only when both result files exist, so a checkout without that run renders the README unchanged.
-EXPLORATORY_MODELS = {"slayer1b-1.12": "Slayer 1B 1.12, step 4 630 (32k), exploratory"}
+EXPLORATORY_MODELS = {"slayer1b-1.12-k4630": "Slayer 1B 1.12, step 4 630 (32k), exploratory"}
 
 
 def models(results_dir=None):

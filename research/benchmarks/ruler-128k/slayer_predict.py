@@ -40,7 +40,7 @@ def chunked_attention(query, key, value, attn_mask=None, dropout_p=0.0, is_causa
     [B, H, T, T] and cannot hold 16k or 32k on an 8 GB card. Here the keys are upcast once, the scores of a block of
     `chunk` queries are computed in float32, masked (the queries sit at the end of the keys, so the causal mask is
     offset) and softmaxed, and the block is multiplied by the values in the model dtype. Numerically this is at least
-    as precise as the bf16 math path it replaces; PROTOCOL.md, Amendment 11, records the equivalence measured at 4k
+    as precise as the bf16 math path it replaces; PROTOCOL.md, Amendment 12, records the equivalence measured at 4k
     and 8k. Dropout is not used by this benchmark.
     """
     if dropout_p:
@@ -84,7 +84,7 @@ def main():
                          "softmax), for GPUs without a bf16 attention kernel (sm < 80) at 16k tokens and beyond")
     ap.add_argument("--sdpa-matmul", choices=("model", "float32", "float16"), default="model",
                     help="chunked attention only: dtype of its two matmuls; float32 is the path measured for the "
-                         "Slayer 1.12 row (PROTOCOL.md, Amendment 11), float16 uses tensor cores on pre-Ampere GPUs, "
+                         "Slayer 1.12 row (PROTOCOL.md, Amendment 12), float16 uses tensor cores on pre-Ampere GPUs, "
                          "model keeps the weights' dtype; softmax stays float32 either way")
     args = ap.parse_args()
     if args.sdpa == "chunked":
