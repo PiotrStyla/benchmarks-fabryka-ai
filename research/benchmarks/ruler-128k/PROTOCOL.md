@@ -265,13 +265,23 @@ pre-registered wording, threshold or number changes.
   LFM3-1.7B and Slayer inferred or declared, and a failed control. The verdict columns keep what the pre-registered
   rules give.
 
-## Amendment 10 (2026-12-09)
+## Amendment 10 (2026-12-06)
+
+**Written after a further check of the LFM3-1.7B provenance.** Seen: everything in Amendment 9 and the git history
+of `run.sh` and `predict.py`. No pre-registered wording, threshold or number changes.
+
+- **Correction of Amendment 8, provenance.** The same `run.sh` (99ceb343) and `predict.py` (b9d407cb) are in five
+  commits, ca6e0254…8377fa9a, not only up to e7858d51: a0403408 and 8377fa9a change neither. `run.json` (04:32:18
+  UTC) is closest to 8377fa9a (04:28:37 UTC), the latest of the five. The run is from ca6e0254…8377fa9a, inferred,
+  not recorded. Its requests to vLLM were the same, so no number moves.
+
+## Amendment 11 (2026-12-09)
 
 **Written after the published results and the provenance correction (PR #378), before any Slayer 1.12 output.** It
 adds an exploratory Slayer row. No pre-registered wording, threshold or published number changes; the LFM3-1.7B,
 Bielik and Slayer 1.09 rows stand.
 
-- **Model.** `slayer1b-1.12`: `SlayerLab/Slayer1B-1.12-checkpoints` @ `01bb10d7`, `step-04630` — the exported
+- **Model.** `slayer1b-1.12-k4630`: `SlayerLab/Slayer1B-1.12-checkpoints` @ `01bb10d7`, `step-04630` — the exported
   `model.safetensors` (sha256 `e4145adb…`), `config.json` (`20b5435b…`) and `tokenizer.json` (`0640d3bd…`), each
   checked against the step directory's `SHA256SUMS`. 948,083,731 parameters, 20 layers, 16 query heads and 4
   key/value heads, a 32 768-token window and RoPE theta 4,000,000. It is a base model, served as the 1.09 row:
@@ -292,14 +302,14 @@ Bielik and Slayer 1.09 rows stand.
   R1–R3 and the control concern LFM3-1.7B and Bielik and are not computed for this row. The model card's own
   long-context retrieval (exact match, 40 items per cell) is a different scorer and is not used here.
 
-## Amendment 11 (2026-12-09, revised 2026-12-10)
+## Amendment 12 (2026-12-09, revised 2026-12-10)
 
 **Written before any Slayer 1.12 output, revised before the first output of the fixed case.** It records the
 arithmetic of this one row. No pre-registered wording, threshold or published number changes.
 
 - **Precision: bfloat16, pinned in the case.** The checkpoint's `config.json` has no `torch_dtype`, and
   `benchmarks/docs/methodology.md` loads such a model in bfloat16 ("not set: bfloat16, our decision"). The
-  `slayer1b-1.12` case sets `SLAYER_DTYPE=bfloat16` itself, so a run cannot inherit another dtype from the
+  `slayer1b-1.12-k4630` case sets `SLAYER_DTYPE=bfloat16` itself, so a run cannot inherit another dtype from the
   environment; `run.sh` records it in `settings.serving`.
 - **The methodology's float16 check was run, and float16 is refused.** That file allows float16 for a
   bfloat16-trained model only after a check on a few hundred items shows no inf, NaN or empty outputs. Here it does
@@ -321,4 +331,4 @@ arithmetic of this one row. No pre-registered wording, threshold or published nu
   8 GB RTX 2070 SUPER. No float16 arithmetic is used anywhere in the row.
 - **Scope.** Tokenizer, prompt, sampling (greedy), answer budget, tasks, samples, seed and scorer are unchanged; only
   the attention implementation differs from stock torch. Both it and the dtype are fixed in the case rather than
-  inherited. The row stays exploratory (Amendment 10) and gated on a declared weights licence.
+  inherited. The row stays exploratory (Amendment 11) and gated on a declared weights licence.

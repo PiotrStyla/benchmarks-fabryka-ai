@@ -740,11 +740,11 @@ def test_summarize_old_out_dir_records_gaps_and_writes_manifests():
     assert len(result["warnings"]) == 3 and "no generation.jsonl" in result["warnings"][0]
     # lfm3-1.7b is in declared_provenance.json: the latest commit its run can be from, inferred from the record schema
     declared = prov["generation_declared"]
-    assert declared["status"] == "inferred, not recorded" and declared["code"]["commit"].startswith("e7858d51")
+    assert declared["status"] == "inferred, not recorded" and declared["code"]["commit"].startswith("8377fa9a")
     assert declared["code"]["runner_sha256"]["predict.py"].startswith("b9d407cb")
     assert "out/box/ruler-lfm3-1.7b-outputs.tgz" in declared["archives_sha256"]
-    assert result["warnings"][1].startswith("generation provenance inferred, not recorded: commit e7858d51, this "
-                                            "commit or an earlier one")
+    assert result["warnings"][1].startswith("generation provenance inferred, not recorded: commit 8377fa9a, "
+                                            "ca6e0254…8377fa9a: the five commits carry the same run.sh and predict.py")
     assert V.INPUTS in result["warnings"][2]
     assert again["warnings"] == result["warnings"]  # the manifest written by summarize.py keeps saying so
     assert manifest == files
