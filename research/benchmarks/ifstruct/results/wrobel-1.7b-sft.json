@@ -1,0 +1,23 @@
+{
+  "benchmark": "IFStruct",
+  "model": "wrobel-1.7b-sft",
+  "metric": "pass_rate",
+  "score": 30.6,
+  "stderr": 1.03,
+  "n": 2000,
+  "date": "2026-12-19",
+  "harness": "https://github.com/Liquid4All/ifstruct @ 73e03a6d3a8508357ba430675a106d4887abedf3 (ifstruct-eval)",
+  "data": "https://huggingface.co/datasets/LiquidAI/ifstruct-v1.0 @ 2e342ca5f2673fb1287411fdbadcdfde82b35682",
+  "settings": {
+    "temperature": 0,
+    "repetition_penalty": 1.05,
+    "max_tokens_per_turn": 4096,
+    "max_turns": 1,
+    "trials": 1
+  },
+  "other_metrics": {
+    "pass_rate_json": 39.2,
+    "pass_rate_yaml": 22.0
+  },
+  "deviations": "see README.md, Deviations"
+}

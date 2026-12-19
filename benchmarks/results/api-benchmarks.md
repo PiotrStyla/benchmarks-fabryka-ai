@@ -43,7 +43,7 @@ Source: [`research/benchmarks/ifstruct/`](../../research/benchmarks/ifstruct/REA
 | Slayer 1B 1.09 (step 60 000) | step 60 000, raw prompt, no chat template | 0.0 ± 0.0 | 2000 |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template, own sampling (temperature 0.3) | 32.1 ± 1.0 | 2000 |
 | LFM3-1.7B | own vLLM, card settings | 93.8 ± 0.5 | 2000 |
-| Wrobel | not run | | |
+| Wrobel-1.7B-SFT | own vLLM, greedy + repetition_penalty 1.05, non-thinking template | 30.6 ± 1.0 | 2000 |
 
 ### Multi-IF
 

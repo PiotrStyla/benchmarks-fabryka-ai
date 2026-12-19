@@ -12,7 +12,8 @@ harness's validator, without a judge model.
   `other_metrics`
 - Settings: single turn, 1 trial. Bielik: its own sampling (temperature 0.3, top_p 1.0) in the main row, the LFM3-1.7B
   card's (temperature 0.6, top_p 0.95) in the second; up to 29603 output tokens (see Deviations). LFM3-1.7B: the
-  card's settings, reasoning on, up to 32768 output tokens. Slayer: greedy, up to 1280 output tokens, raw text
+  card's settings, reasoning on, up to 32768 output tokens. Slayer: greedy, up to 1280 output tokens, raw text.
+  Wrobel: the model card's inference parameters, greedy with repetition_penalty 1.05, up to 4096 output tokens
 - Extra services: none
 
 ## Results
@@ -22,6 +23,7 @@ harness's validator, without a judge model.
 | Bielik 11B v3.1, own vLLM, own sampling (`bielik-11b-v3.1-vllm-t0.3`) | 32.10 | 1.04 | 2000 | 2026-11-28 |
 | Bielik 11B v3.1, own vLLM, LFM3-1.7B card sampling (`bielik-11b-v3.1-vllm`) | 30.95 | 1.03 | 2000 | 2026-11-19 |
 | LFM3-1.7B, own vLLM, card settings (`lfm3-1.7b`) | 93.75 | 0.54 | 2000 | 2026-11-28 |
+| Wrobel-1.7B-SFT, own vLLM, card inference parameters (`wrobel-1.7b-sft`) | 30.60 | 1.03 | 2000 | 2026-12-19 |
 | Slayer 1B, step 60000 (`slayer1b-60000`) | 0.00 | 0.00 | 2000 | 2026-11-19 |
 | LFM3-1.7B, model card | 93.72 | | | |
 
@@ -44,6 +46,10 @@ told apart from a trivial answer here. The base model under raw prompting runs t
 its 2216 server generations, retries included) and never produces a valid object; the most common validator errors
 are missing required fields and a string where an object is expected. All 2000 samples got an answer (no request
 error after retries, none outside the model's 4096-token window: the longest prompt is 1975 tokens).
+
+Wrobel-1.7B-SFT passes 612 of the 2000 samples: 30.60 overall, 39.20 on JSON and 22.00 on YAML. All 2000 samples got
+an answer, none is empty; 358 answers run into the 4096-token limit. The commonest validator errors are a missing
+required field (2947 samples), a wrong item count (712), an unclosed code block (377) and a missing code block (303).
 
 ## Deviations
 
@@ -94,6 +100,16 @@ error after retries, none outside the model's 4096-token window: the longest pro
   harness's 120 s read timeout and 1 a reset connection, and each was retried once and answered. The server decodes
   greedily, and for each of the 216 prompts it generated twice, both generations have the same length and stop
   reason.
+- **Wrobel-1.7B-SFT runs on our own vLLM, with a copy of its chat template.** Machine: RTX 3060 12 GB; vLLM 0.34.0,
+  bf16, 8192-token context, up to 4096 output tokens (the longest prompt of the set with the chat template is 3165
+  tokens; no prompt was cut), 16 harness threads (`research/common/vllm_wrobel.sh`). The model card gives no
+  IFStruct settings; its recommended inference parameters apply, as in the IFEval run (`ifeval/wrobel.sh`):
+  `enable_thinking=False` and greedy with `repetition_penalty=1.05`. The checkpoint's `chat_template.jinja` defaults
+  `enable_thinking` to true and vLLM 0.34.0 has no `--chat-template-kwargs`, so the server script serves a copy
+  with the default flipped to false (`--chat-template`). `repetition_penalty` 1.05 is set on the server
+  (`--override-generation-config`); the harness sends only temperature and max_tokens and has no seed option, so
+  requests are not seeded; top_p stays vLLM's 1.0, unused with greedy. 358 of the 2000 answers hit the 4096-token
+  limit (tokens counted with the model's tokenizer). The run took about 45 minutes on the RTX 3060.
 
 ## Reproduce
 
@@ -104,9 +120,11 @@ HF_TOKEN=hf_... bash vllm.sh bielik-11b-v3.1-vllm-t0.3   # Bielik's own sampling
 bash run.sh bielik-11b-v3.1-vllm-t0.3
 bash ../../common/vllm_lfm3.sh              # LFM3-1.7B, no token; DATA_PARALLEL=N for N GPUs
 bash run.sh lfm3-1.7b
+bash ../../common/vllm_wrobel.sh           # Wrobel-1.7B-SFT, no token
+bash run.sh wrobel-1.7b-sft
 bash run.sh slayer1b-60000                  # one CUDA GPU with at least 24 GB; starts slayer_server.py itself
 ```
 
 `--limit 5` runs only the first 5 samples and writes to `out/limit/`. `BASE_URL` points `run.sh` at another
-endpoint that serves the model under the name `run.sh` checks (`bielik`, `bielik-t0.3`, `lfm3`). `THREADS` sets the
-number of parallel requests (default 32).
+endpoint that serves the model under the name `run.sh` checks (`bielik`, `bielik-t0.3`, `lfm3`, `wrobel`). `THREADS`
+sets the number of parallel requests (default 32).
