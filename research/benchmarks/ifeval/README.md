@@ -11,7 +11,8 @@ answer in JSON"), checked by rules, without a judge model.
 - Metric: `prompt_level_strict_acc` (see Deviations)
 - Settings: single turn, 1 trial. Bielik: temperature 0.6, top_p 0.95, up to 30720 output tokens (LFM3-1.7B card
   defaults); the `-t0.3` row uses Bielik's own sampling (temperature 0.3, top_p 1.0). Slayer: greedy, up to 1280
-  output tokens (see Deviations)
+  output tokens (see Deviations). Wrobel: greedy with `repetition_penalty=1.05`, up to 4096 output tokens (model
+  card)
 - Extra services: none
 
 ## Results
@@ -25,13 +26,15 @@ answer in JSON"), checked by rules, without a judge model.
 | Bielik 11B v3.1 (`bielik-11b-v3.1-vllm-no-provider`) | as above, no provider system prompt | 57.30 | 2.13 | 541 | 2026-11-19 |
 | Bielik 11B v3.1 (`bielik-11b-v3.1-vllm-t0.3`) | vLLM 0.11.0 on RTX PRO 5000, template defaults, temperature 0.3, top_p 1.0 | 60.26 | 2.10 | 541 | 2026-11-28 |
 | LFM3-1.7B (`lfm3-1.7b`) | vLLM 0.34.0, bf16, card settings, reasoning on | 94.64 | 0.97 | 541 | 2026-11-19 |
+| Wrobel-1.7B-SFT (`wrobel-1.7b-sft`) | vLLM 0.34.0 on RTX 3060, bf16, greedy + repetition_penalty 1.05, `enable_thinking=False` | 66.54 | 2.03 | 541 | 2026-12-19 |
 
 The main row for Bielik is the API run. That is deliberate, although IFBench, IFStruct and Multi-IF now take
 Bielik's own sampling as the main row: on our vLLM own sampling moves Bielik's IFEval score by −0.37 ± 1.33 points
 (Deviations, "Bielik's own sampling"), so the API run with the LFM3-1.7B card's sampling stays. The vLLM rows test
 the hidden prompt and Bielik's own sampling, and the LFM3-1.7B row checks our setup against the LFM3-1.7B card (see
 Deviations, "Main metric"). Rows with a different setup are not interchangeable: compare Bielik with Bielik only
-through the paired differences below.
+through the paired differences below. The Wrobel-1.7B-SFT row reproduces the model card's 66.54 prompt strict and
+70.24 prompt loose (Deviations).
 
 IFEval also has a central-run task, [T36 (`research/studies/2026-10-lm-eval-benchmarks/benchmarks/ifeval/`)](../../studies/2026-10-lm-eval-benchmarks/benchmarks/ifeval/README.md), on
 the same dataset revision. T36 runs Slayer in float32 with batch 1 through `common/ewaluuj.py`; this directory
@@ -140,6 +143,15 @@ measurement. T36 has no results yet.
   probably does not report `prompt_level_strict_acc` (z = -2.1), but one run at temperature 0.6 cannot single out
   one of the other three. The card has no output limit; we used 32768 tokens, and all 541 responses ended their
   reasoning with `</think>` before it (longest response: 75914 characters).
+- **Wrobel-1.7B-SFT runs on our own vLLM, with a copy of its chat template.** Machine: RTX 3060 12 GB; vLLM 0.34.0,
+  bf16, 32768-token context, up to 4096 output tokens (the card sets no limit besides the context; the SFT was
+  trained at 4096). The card's evaluation line: `google/IFEval`, all 541 prompts / 834 instructions,
+  `enable_thinking=False`, greedy + `repetition_penalty=1.05`; it reports 66.54 prompt strict and 70.24 prompt
+  loose for the released checkpoint, and our run gives the same two numbers (inst loose 78.90 against 78.66;
+  inst strict 75.90). The checkpoint's `chat_template.jinja` defaults `enable_thinking` to true and vLLM 0.34.0 has
+  no `--chat-template-kwargs`, so `wrobel.sh` serves a copy with the default flipped to false
+  (`--chat-template`). The Post-Training Arena lists the same 66.54 for this model. The run took 5.4 minutes for
+  all 541 prompts (`wrobel.sh`); the first start took 4.5 minutes (torch.compile and a flashinfer JIT build).
 
 ## Reproduce
 
@@ -165,4 +177,5 @@ modal run modal_ifeval.py
 
 On any other GPU machine: `HF_TOKEN=hf_... bash vllm.sh`. Slayer on Modal: `modal run modal_ifeval.py --model
 slayer1b-1.08` (about 10 minutes, written as `results/slayer1b-1.08-modal.*`). LFM3-1.7B: `modal run
-modal_ifeval.py --model lfm3-1.7b`, or `bash lfm3.sh` on any GPU machine (no token needed).
+modal_ifeval.py --model lfm3-1.7b`, or `bash lfm3.sh` on any GPU machine (no token needed). Wrobel-1.7B-SFT:
+`bash wrobel.sh` on any GPU machine with 10 GB of VRAM (the public checkpoint, no token needed).

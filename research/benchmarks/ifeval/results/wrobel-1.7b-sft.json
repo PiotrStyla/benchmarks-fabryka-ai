@@ -1,0 +1,24 @@
+{
+  "benchmark": "IFEval",
+  "model": "wrobel-1.7b-sft",
+  "metric": "prompt_level_strict_acc",
+  "score": 66.54,
+  "stderr": 2.03,
+  "n": 541,
+  "date": "2026-12-19",
+  "harness": "https://github.com/EleutherAI/lm-evaluation-harness v0.4.9.1",
+  "data": "https://huggingface.co/datasets/google/IFEval @ 966cd89545d6b6acfd7638bc708b98261ca58e84",
+  "settings": {
+    "temperature": 0.0,
+    "top_p": null,
+    "max_tokens_per_turn": 4096,
+    "max_turns": 1,
+    "trials": 1
+  },
+  "other_metrics": {
+    "inst_level_strict_acc": 75.9,
+    "prompt_level_loose_acc": 70.24,
+    "inst_level_loose_acc": 78.9
+  },
+  "deviations": "see README.md, Deviations"
+}
