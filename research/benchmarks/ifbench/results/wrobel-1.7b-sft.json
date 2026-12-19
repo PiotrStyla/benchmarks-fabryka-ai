@@ -1,0 +1,25 @@
+{
+  "benchmark": "IFBench",
+  "model": "wrobel-1.7b-sft",
+  "metric": "prompt_level_strict_acc",
+  "score": 13.67,
+  "stderr": 1.98,
+  "n": 300,
+  "date": "2026-12-19",
+  "harness": "https://github.com/allenai/IFBench @ 488918665d53f867fa908a293769ec6e71e74aec (generate_responses.py, run_eval)",
+  "data": "https://huggingface.co/datasets/allenai/IFBench_test @ ed7c12452594b7028b15807b86d3938150b663ae",
+  "settings": {
+    "temperature": 0,
+    "repetition_penalty": 1.05,
+    "seed": 20261119,
+    "max_tokens_per_turn": 4096,
+    "max_turns": 1,
+    "trials": 1
+  },
+  "other_metrics": {
+    "inst_level_strict_acc": 14.83,
+    "prompt_level_loose_acc": 18.33,
+    "inst_level_loose_acc": 20.35
+  },
+  "deviations": "see README.md, Deviations"
+}

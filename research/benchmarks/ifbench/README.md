@@ -12,7 +12,8 @@ sentence with a different punctuation mark") on real user prompts, checked by ru
   loose scores in `other_metrics`
 - Settings: single turn, 1 trial. Bielik: its own sampling (temperature 0.3, top_p 1.0) in the main row, the LFM3-1.7B
   card's (temperature 0.6, top_p 0.95) in the second; up to 31238 output tokens (see Deviations). LFM3-1.7B: the
-  card's settings, reasoning on, up to 32768 output tokens. Slayer: greedy, up to 1280 output tokens, raw prompt
+  card's settings, reasoning on, up to 32768 output tokens. Slayer: greedy, up to 1280 output tokens, raw prompt.
+  Wrobel: the model card's inference parameters, greedy with repetition_penalty 1.05, up to 4096 output tokens
 - Extra services: none
 
 ## Results
@@ -22,6 +23,7 @@ sentence with a different punctuation mark") on real user prompts, checked by ru
 | Bielik 11B v3.1, own vLLM, own sampling (`bielik-11b-v3.1-vllm-t0.3`) | 18.00 | 2.22 | 300 | 2026-11-28 |
 | Bielik 11B v3.1, own vLLM, LFM3-1.7B card sampling (`bielik-11b-v3.1-vllm`) | 18.33 | 2.23 | 300 | 2026-11-19 |
 | LFM3-1.7B, own vLLM, card settings (`lfm3-1.7b`) | 72.33 | 2.58 | 300 | 2026-11-28 |
+| Wrobel-1.7B-SFT, own vLLM, card inference parameters (`wrobel-1.7b-sft`) | 13.67 | 1.98 | 300 | 2026-12-19 |
 | Slayer 1B, step 60000 (`slayer1b-60000`) | 8.33 | 1.60 | 300 | 2026-11-19 |
 | LFM3-1.7B, model card (prompt-level loose) | 73.03 | | | |
 
@@ -39,6 +41,9 @@ trivial answers: repeating the prompt scores 13.00 (39/300), and Slayer's own ou
 the same 25/300 (McNemar p = 1.0). Read Slayer's 8.33 as a floor for degenerate output, not as instruction
 following. Each line of `results/<model-id>.jsonl.gz` holds the task key, the 0/1 score, the per-instruction strict
 and loose flags and the raw `output`; the prompts are not stored (get them from the dataset by key).
+
+Wrobel-1.7B-SFT passes 41 of the 300 prompts: 13.67 prompt strict, 18.33 prompt loose (inst strict 14.83, inst loose
+20.35). No answer is empty; 28 of the 300 answers run into the 4096-token limit.
 
 ## Deviations
 
@@ -90,6 +95,16 @@ and loose flags and the raw `output`; the prompts are not stored (get them from 
 - **Slayer serving code** (`slayer_package.py`, `slayer_kv_lm.py`) lives in
   [`research/common/slayer_serving/`](../../common/slayer_serving/). The results were produced with byte-identical
   copies kept in this directory before the move; the shared README lists their hashes.
+- **Wrobel-1.7B-SFT runs on our own vLLM, with a copy of its chat template.** Machine: RTX 3060 12 GB; vLLM 0.34.0,
+  bf16, 8192-token context, up to 4096 output tokens (the longest prompt of the set with the chat template is 1530
+  tokens; no prompt was cut), 16 parallel requests (`research/common/vllm_wrobel.sh`). The model card gives no
+  IFBench settings; its recommended inference parameters apply, as in the IFEval run (`ifeval/wrobel.sh`):
+  `enable_thinking=False` and greedy with `repetition_penalty=1.05`. The checkpoint's `chat_template.jinja` defaults
+  `enable_thinking` to true and vLLM 0.34.0 has no `--chat-template-kwargs`, so the server script serves a copy
+  with the default flipped to false (`--chat-template`). `repetition_penalty` 1.05 is set on the server
+  (`--override-generation-config`); `generate_responses.py` sends only temperature, max_tokens and seed, so top_p
+  stays vLLM's 1.0, unused with greedy. 28 of the 300 answers hit the 4096-token limit (tokens counted with the
+  model's tokenizer). The run took about 3 minutes on the RTX 3060.
 - **Sample files in the harness.** The IFBench repo ships `eval/eval_results_{strict,loose}.jsonl` (294 rows, not
   ours); `run_eval` writes ours as `eval/<model-id>-eval_results_*.jsonl`, and only those are read.
 
@@ -102,9 +117,11 @@ HF_TOKEN=hf_... bash vllm.sh bielik-11b-v3.1-vllm-t0.3   # Bielik's own sampling
 bash run.sh bielik-11b-v3.1-vllm-t0.3
 bash ../../common/vllm_lfm3.sh              # LFM3-1.7B, no token; DATA_PARALLEL=N for N GPUs
 bash run.sh lfm3-1.7b
+bash ../../common/vllm_wrobel.sh           # Wrobel-1.7B-SFT, no token
+bash run.sh wrobel-1.7b-sft
 bash run.sh slayer1b-60000                  # local CUDA GPU with at least 24 GB; downloads the public step-60000 weights
 ```
 
 `--limit 5` runs only the first 5 prompts and writes to `out/limit/`. `BASE_URL` points `run.sh` at another
-endpoint that serves the model under the name `run.sh` checks (`bielik`, `bielik-t0.3`, `lfm3`). `WORKERS` sets the
-number of parallel requests (default 32).
+endpoint that serves the model under the name `run.sh` checks (`bielik`, `bielik-t0.3`, `lfm3`, `wrobel`). `WORKERS`
+sets the number of parallel requests (default 32).

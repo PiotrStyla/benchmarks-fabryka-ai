@@ -30,7 +30,7 @@ Source: [`research/benchmarks/ifbench/`](../../research/benchmarks/ifbench/READM
 | Slayer 1B 1.09 (step 60 000) | step 60 000, raw prompt, no chat template | 8.3 ± 1.6 | 300 |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template, own sampling (temperature 0.3) | 18.0 ± 2.2 | 300 |
 | LFM3-1.7B | own vLLM, card settings | 72.3 ± 2.6 | 300 |
-| Wrobel | not run | | |
+| Wrobel-1.7B-SFT | own vLLM, greedy + repetition_penalty 1.05, non-thinking template | 13.7 ± 2.0 | 300 |
 
 ### IFStruct
 

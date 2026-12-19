@@ -56,7 +56,7 @@ Value ± standard error, in % (AA-Omniscience: index). Each benchmark's standard
 <tr><th align="left">Benchmark</th><th>Slayer 1B<br><sub>1.09 / 1.08</sub></th><th>Bielik 11B<br><sub>v3.1 Instruct</sub></th><th>LFM3<br><sub>1.7B Instruct</sub></th><th>Wrobel<br><sub>1.7B SFT</sub></th><th>LFM3 card<br><sub>reported</sub></th></tr>
 <tr><td colspan="6"><b>Instruction following</b></td></tr>
 <tr><td>IFEval</td><td align="right">18.1 ± 1.7</td><td align="right">55.3 ± 2.1</td><td align="right">94.6 ± 1.0</td><td align="right">66.5 ± 2.0</td><td align="right">96.66</td></tr>
-<tr><td>IFBench</td><td align="right">8.3 ± 1.6</td><td align="right">18.0 ± 2.2</td><td align="right">72.3 ± 2.6</td><td align="right">not run</td><td align="right">73.03</td></tr>
+<tr><td>IFBench</td><td align="right">8.3 ± 1.6</td><td align="right">18.0 ± 2.2</td><td align="right">72.3 ± 2.6</td><td align="right">13.7 ± 2.0</td><td align="right">73.03</td></tr>
 <tr><td>IFStruct</td><td align="right">0.0 ± 0.0</td><td align="right">32.1 ± 1.0</td><td align="right">93.8 ± 0.5</td><td align="right">30.6 ± 1.0</td><td align="right">93.72</td></tr>
 <tr><td>Multi-IF</td><td align="right">not run <sub>run stopped after 2 of 3 turns (compute budget); turn 3 ran at about 10 conversations per minute</sub></td><td align="right">48.6 ± 0.4</td><td align="right">89.1 ± 0.3</td><td align="right">not run</td><td align="right">89.10</td></tr>
 <tr><td colspan="6"><b>Knowledge</b></td></tr>

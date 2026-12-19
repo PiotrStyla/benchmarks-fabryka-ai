@@ -4,6 +4,7 @@
 #                              LFM3-1.7B card sampling, start it with `bash vllm.sh` (served model name "bielik")
 #   bielik-11b-v3.1-vllm-t0.3  the same, Bielik's own sampling: `bash vllm.sh bielik-11b-v3.1-vllm-t0.3`
 #   lfm3-1.7b                  LFM3-1.7B served by vLLM at BASE_URL: `bash ../../common/vllm_lfm3.sh`
+#   wrobel-1.7b-sft            Wrobel-1.7B-SFT served by vLLM at BASE_URL: `bash ../../common/vllm_wrobel.sh`
 #   slayer1b-60000             Slayer 1B, training step 60000, on a local CUDA GPU (slayer_package.py + slayer_kv_lm.py
 #                              from research/common/slayer_serving)
 # Installs IFBench at the pinned commit (uv sync --frozen), takes the test set from Hugging Face at the pinned
@@ -45,10 +46,17 @@ case "$MODEL" in
     GEN=(--model lfm3 --temperature 0.6 --max-tokens 32768 --seed 20261119 --workers "${WORKERS:-32}")
     SETTINGS='{"temperature": 0.6, "top_p": 0.95, "seed": 20261119, "max_tokens_per_turn": 32768, "max_turns": 1, "trials": 1, "reasoning": true}'
     curl -sf "$BASE_URL/models" | grep -q '"lfm3"' || { echo "no model \"lfm3\" at $BASE_URL (start vllm_lfm3.sh first)" >&2; exit 1; } ;;
+  wrobel-1.7b-sft)
+    # The model card gives no IFBench settings; its recommended inference parameters, as in the IFEval run:
+    # greedy, repetition_penalty 1.05 (set on the server, vllm_wrobel.sh), non-thinking template, up to 4096
+    # output tokens (the SFT was trained at 4096; the longest prompt of the set with the template is 1530 tokens).
+    GEN=(--model wrobel --temperature 0 --max-tokens 4096 --seed 20261119 --workers "${WORKERS:-16}")
+    SETTINGS='{"temperature": 0, "repetition_penalty": 1.05, "seed": 20261119, "max_tokens_per_turn": 4096, "max_turns": 1, "trials": 1}'
+    curl -sf "$BASE_URL/models" | grep -q '"wrobel"' || { echo "no model \"wrobel\" at $BASE_URL (start vllm_wrobel.sh first)" >&2; exit 1; } ;;
   slayer1b-60000)
     # Base model, no chat template: the raw prompt, greedy decoding up to 1280 tokens (as in the IFEval benchmark).
     SETTINGS='{"temperature": 0, "max_tokens_per_turn": 1280, "max_turns": 1, "trials": 1, "chat_template": false}' ;;
-  *) echo "unknown model-id: $MODEL (bielik-11b-v3.1-vllm | bielik-11b-v3.1-vllm-t0.3 | lfm3-1.7b | slayer1b-60000)" >&2; exit 2 ;;
+  *) echo "unknown model-id: $MODEL (bielik-11b-v3.1-vllm | bielik-11b-v3.1-vllm-t0.3 | lfm3-1.7b | wrobel-1.7b-sft | slayer1b-60000)" >&2; exit 2 ;;
 esac
 
 mkdir -p "$OUT"
