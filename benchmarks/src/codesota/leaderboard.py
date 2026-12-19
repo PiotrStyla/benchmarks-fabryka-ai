@@ -265,12 +265,13 @@ def ifeval(repo: Path = REPO) -> list[Result]:
 
 API_DIR = "research/benchmarks"
 MINUS: Final = "\u2212"
-# The three models of the generative table: the column key, its header, and its family.
-API_COLUMNS: Final = ("slayer", "bielik", "lfm3")
+# The models of the generative table: the column key, its header, and its family.
+API_COLUMNS: Final = ("slayer", "bielik", "lfm3", "wrobel")
 API_HEADER: Final[dict[str, tuple[str, str]]] = {
     "slayer": ("Slayer 1B", "1.09 / 1.08"),
     "bielik": ("Bielik 11B", "v3.1 Instruct"),
     "lfm3": ("LFM3", "1.7B Instruct"),
+    "wrobel": ("Wrobel", "1.7B SFT"),
 }
 
 
@@ -343,8 +344,18 @@ API_BENCHMARKS: Final[tuple[ApiBenchmark, ...]] = (
         "Instruction following",
         "ifeval",
         "percent",
-        {"slayer": "slayer1b-1.08", "bielik": "bielik-11b-v3.1", "lfm3": "lfm3-1.7b-ifeval"},
-        {"slayer": "1.08, local GPU, raw prompt, greedy", "bielik": API, "lfm3": LFM3_CARD},
+        {
+            "slayer": "slayer1b-1.08",
+            "bielik": "bielik-11b-v3.1",
+            "lfm3": "lfm3-1.7b-ifeval",
+            "wrobel": "wrobel-1.7b-sft",
+        },
+        {
+            "slayer": "1.08, local GPU, raw prompt, greedy",
+            "bielik": API,
+            "lfm3": LFM3_CARD,
+            "wrobel": "own vLLM, greedy + repetition_penalty 1.05, non-thinking template",
+        },
         96.66,
         files={"lfm3": "lfm3-1.7b"},
         note="the values are prompt-level strict accuracy. The card does not name its metric and probably does not "
@@ -1124,8 +1135,9 @@ def readme(rows: Sequence[Result], chance: Mapping[str, float | None]) -> str:
         "",
         "<picture>",
         '  <source media="(prefers-color-scheme: dark)" srcset="charts/api-benchmarks-table-dark.svg">',
-        '  <img src="charts/api-benchmarks-table.svg" alt="Results table: Slayer 1B, Bielik 11B v3.1 and LFM3-1.7B '
-        f"on {n_api} generative and agentic benchmarks, with the values of the LFM3-1.7B card; the same values are in "
+        '  <img src="charts/api-benchmarks-table.svg" alt="Results table: Slayer 1B, Bielik 11B v3.1, LFM3-1.7B '
+        f"and Wrobel 1.7B on {n_api} generative and agentic benchmarks, with the values of the LFM3-1.7B card; the "
+        "same values are in "
         'the Generative values table below" width="100%">',
         "</picture>",
         "",
@@ -1147,6 +1159,9 @@ def readme(rows: Sequence[Result], chance: Mapping[str, float | None]) -> str:
         "IFBench, IFStruct and Multi-IF, where it uses its own (temperature 0.3, generation_config.json). "
         "**LFM3-1.7B** is the instruction-tuned model, with reasoning on; **LFM3 card** is the value Liquid AI "
         "reports for it, not measured by us.",
+        "- **Wrobel 1.7B** is the SFT model of the December 2026 post-training arena study; only IFEval is measured "
+        "in this repo so far, in its own configuration from the model card (own vLLM, greedy + repetition_penalty "
+        '1.05, non-thinking template; the benchmark\'s README). The other rows are "not run" for it.',
         *(f"- **{b.name}:** {b.note}." for b in API_BENCHMARKS if b.note),
         "",
         "## Log-likelihood benchmarks",

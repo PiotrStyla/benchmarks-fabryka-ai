@@ -1,135 +1,153 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="700" height="936" viewBox="0 0 700 936" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">
-<rect width="700" height="936" rx="8" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="810" height="936" viewBox="0 0 810 936" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">
+<rect width="810" height="936" rx="8" fill="#ffffff"/>
 <text x="295.0" y="38" text-anchor="middle" font-weight="600">Slayer 1B</text>
 <text x="295.0" y="56" text-anchor="middle" font-size="12" fill="#59636e">1.09 / 1.08</text>
 <text x="405.0" y="38" text-anchor="middle" font-weight="600">Bielik 11B</text>
 <text x="405.0" y="56" text-anchor="middle" font-size="12" fill="#59636e">v3.1 Instruct</text>
 <text x="515.0" y="38" text-anchor="middle" font-weight="600">LFM3</text>
 <text x="515.0" y="56" text-anchor="middle" font-size="12" fill="#59636e">1.7B Instruct</text>
-<text x="625.0" y="38" text-anchor="middle" font-weight="400">LFM3 card</text>
-<text x="625.0" y="56" text-anchor="middle" font-size="12" fill="#59636e">reported</text>
+<text x="625.0" y="38" text-anchor="middle" font-weight="600">Wrobel</text>
+<text x="625.0" y="56" text-anchor="middle" font-size="12" fill="#59636e">1.7B SFT</text>
+<text x="735.0" y="38" text-anchor="middle" font-weight="400">LFM3 card</text>
+<text x="735.0" y="56" text-anchor="middle" font-size="12" fill="#59636e">reported</text>
 <text x="20" y="56" font-size="12" fill="#59636e">Benchmark</text>
-<line x1="20" x2="680" y1="70" y2="70" stroke="#d1d9e0"/>
+<line x1="20" x2="790" y1="70" y2="70" stroke="#d1d9e0"/>
 <text x="20" y="94" font-size="13" font-weight="600" fill="#59636e">Instruction following</text>
-<line x1="20" x2="680" y1="104" y2="104" stroke="#eef1f4"/>
+<line x1="20" x2="790" y1="104" y2="104" stroke="#eef1f4"/>
 <text x="20" y="127">IFEval</text>
-<text x="295.0" y="127" text-anchor="middle" data-benchmark="ifeval" data-model="slayer1b-1.08" data-rank="3">18.1</text>
-<line x1="385.0" x2="425.0" y1="130" y2="130" stroke="#1f2328"/>
-<text x="405.0" y="127" text-anchor="middle" data-benchmark="ifeval" data-model="bielik-11b-v3.1" data-rank="2">55.3</text>
+<text x="295.0" y="127" text-anchor="middle" data-benchmark="ifeval" data-model="slayer1b-1.08" data-rank="4">18.1</text>
+<text x="405.0" y="127" text-anchor="middle" data-benchmark="ifeval" data-model="bielik-11b-v3.1" data-rank="3">55.3</text>
 <rect x="477.0" y="111" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="127" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="ifeval" data-model="lfm3-1.7b-ifeval" data-rank="1">94.6</text>
-<text x="625.0" y="127" text-anchor="middle" fill="#59636e" data-card="ifeval">96.7</text>
-<line x1="20" x2="680" y1="138" y2="138" stroke="#eef1f4"/>
+<line x1="605.0" x2="645.0" y1="130" y2="130" stroke="#1f2328"/>
+<text x="625.0" y="127" text-anchor="middle" data-benchmark="ifeval" data-model="wrobel-1.7b-sft" data-rank="2">66.5</text>
+<text x="735.0" y="127" text-anchor="middle" fill="#59636e" data-card="ifeval">96.7</text>
+<line x1="20" x2="790" y1="138" y2="138" stroke="#eef1f4"/>
 <text x="20" y="161">IFBench</text>
 <text x="295.0" y="161" text-anchor="middle" data-benchmark="ifbench" data-model="slayer1b-60000" data-rank="3">8.3</text>
 <line x1="385.0" x2="425.0" y1="164" y2="164" stroke="#1f2328"/>
 <text x="405.0" y="161" text-anchor="middle" data-benchmark="ifbench" data-model="bielik-11b-v3.1-vllm-t0.3" data-rank="2">18.0</text>
 <rect x="477.0" y="145" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="161" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="ifbench" data-model="lfm3-1.7b" data-rank="1">72.3</text>
-<text x="625.0" y="161" text-anchor="middle" fill="#59636e" data-card="ifbench">73.0</text>
-<line x1="20" x2="680" y1="172" y2="172" stroke="#eef1f4"/>
+<text x="625.0" y="161" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="ifbench" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="161" text-anchor="middle" fill="#59636e" data-card="ifbench">73.0</text>
+<line x1="20" x2="790" y1="172" y2="172" stroke="#eef1f4"/>
 <text x="20" y="195">IFStruct</text>
 <text x="295.0" y="195" text-anchor="middle" data-benchmark="ifstruct" data-model="slayer1b-60000" data-rank="3">0.0</text>
 <line x1="385.0" x2="425.0" y1="198" y2="198" stroke="#1f2328"/>
 <text x="405.0" y="195" text-anchor="middle" data-benchmark="ifstruct" data-model="bielik-11b-v3.1-vllm-t0.3" data-rank="2">32.1</text>
 <rect x="477.0" y="179" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="195" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="ifstruct" data-model="lfm3-1.7b" data-rank="1">93.8</text>
-<text x="625.0" y="195" text-anchor="middle" fill="#59636e" data-card="ifstruct">93.7</text>
-<line x1="20" x2="680" y1="206" y2="206" stroke="#eef1f4"/>
+<text x="625.0" y="195" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="ifstruct" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="195" text-anchor="middle" fill="#59636e" data-card="ifstruct">93.7</text>
+<line x1="20" x2="790" y1="206" y2="206" stroke="#eef1f4"/>
 <text x="20" y="229">Multi-IF</text>
 <text x="295.0" y="229" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="multi-if" data-model="slayer1b-60000" data-rank="0">not run</text>
 <line x1="385.0" x2="425.0" y1="232" y2="232" stroke="#1f2328"/>
 <text x="405.0" y="229" text-anchor="middle" data-benchmark="multi-if" data-model="bielik-11b-v3.1-vllm-t0.3" data-rank="2">48.6</text>
 <rect x="477.0" y="213" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="229" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="multi-if" data-model="lfm3-1.7b" data-rank="1">89.1</text>
-<text x="625.0" y="229" text-anchor="middle" fill="#59636e" data-card="multi-if">89.1</text>
+<text x="625.0" y="229" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="multi-if" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="229" text-anchor="middle" fill="#59636e" data-card="multi-if">89.1</text>
 <text x="20" y="264" font-size="13" font-weight="600" fill="#59636e">Knowledge</text>
-<line x1="20" x2="680" y1="274" y2="274" stroke="#eef1f4"/>
+<line x1="20" x2="790" y1="274" y2="274" stroke="#eef1f4"/>
 <text x="20" y="297">GPQA Diamond</text>
 <text x="295.0" y="297" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="gpqa-diamond" data-model="slayer1b-1.09-k70000" data-rank="0">not run</text>
 <line x1="385.0" x2="425.0" y1="300" y2="300" stroke="#1f2328"/>
 <text x="405.0" y="297" text-anchor="middle" data-benchmark="gpqa-diamond" data-model="bielik-11b-v3.1" data-rank="2">37.9*</text>
 <rect x="477.0" y="281" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="297" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="gpqa-diamond" data-model="lfm3-1.7b" data-rank="1">53.5*</text>
-<text x="625.0" y="297" text-anchor="middle" fill="#59636e" data-card="gpqa-diamond">63.4</text>
-<line x1="20" x2="680" y1="308" y2="308" stroke="#eef1f4"/>
+<text x="625.0" y="297" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="gpqa-diamond" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="297" text-anchor="middle" fill="#59636e" data-card="gpqa-diamond">63.4</text>
+<line x1="20" x2="790" y1="308" y2="308" stroke="#eef1f4"/>
 <text x="20" y="331">AA-Omniscience</text>
 <text x="295.0" y="331" text-anchor="middle" data-benchmark="aa-omniscience" data-model="slayer1b-60000" data-rank="0">-59.3</text>
 <text x="405.0" y="331" text-anchor="middle" data-benchmark="aa-omniscience" data-model="bielik-11b-v3.1-vllm" data-rank="0">-77.3</text>
 <text x="515.0" y="331" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="aa-omniscience" data-model="" data-rank="0">not run</text>
-<text x="625.0" y="331" text-anchor="middle" fill="#59636e" data-card="aa-omniscience">0.5</text>
-<line x1="20" x2="680" y1="342" y2="342" stroke="#eef1f4"/>
+<text x="625.0" y="331" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="aa-omniscience" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="331" text-anchor="middle" fill="#59636e" data-card="aa-omniscience">0.5</text>
+<line x1="20" x2="790" y1="342" y2="342" stroke="#eef1f4"/>
 <text x="20" y="365">Humanity's Last Exam</text>
 <text x="295.0" y="365" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="hle" data-model="slayer1b-1.09-k70000" data-rank="0">not run</text>
 <text x="405.0" y="365" text-anchor="middle" data-benchmark="hle" data-model="bielik-11b-v3.1" data-rank="0">5.4</text>
 <text x="515.0" y="365" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="hle" data-model="lfm3-1.7b" data-rank="0">not run</text>
-<text x="625.0" y="365" text-anchor="middle" fill="#59636e" data-card="hle">7.2</text>
+<text x="625.0" y="365" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="hle" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="365" text-anchor="middle" fill="#59636e" data-card="hle">7.2</text>
 <text x="20" y="400" font-size="13" font-weight="600" fill="#59636e">Coding</text>
-<line x1="20" x2="680" y1="410" y2="410" stroke="#eef1f4"/>
+<line x1="20" x2="790" y1="410" y2="410" stroke="#eef1f4"/>
 <text x="20" y="433">LiveCodeBench v6</text>
 <text x="295.0" y="433" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="livecodebench-v6" data-model="slayer1b-1.09-k70000" data-rank="0">not run</text>
 <line x1="385.0" x2="425.0" y1="436" y2="436" stroke="#1f2328"/>
 <text x="405.0" y="433" text-anchor="middle" data-benchmark="livecodebench-v6" data-model="bielik-11b-v3.1" data-rank="2">16.7</text>
 <rect x="477.0" y="417" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="433" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="livecodebench-v6" data-model="lfm3-1.7b" data-rank="1">72.0</text>
-<text x="625.0" y="433" text-anchor="middle" fill="#59636e" data-card="livecodebench-v6">73.5</text>
-<line x1="20" x2="680" y1="444" y2="444" stroke="#eef1f4"/>
+<text x="625.0" y="433" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="livecodebench-v6" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="433" text-anchor="middle" fill="#59636e" data-card="livecodebench-v6">73.5</text>
+<line x1="20" x2="790" y1="444" y2="444" stroke="#eef1f4"/>
 <text x="20" y="467">LiveCodeBench Pro 25Q2</text>
 <text x="295.0" y="467" text-anchor="middle" data-benchmark="livecodebench-pro-25q2" data-model="slayer1b-1.09-k70000" data-rank="3">0.0</text>
 <line x1="385.0" x2="425.0" y1="470" y2="470" stroke="#1f2328"/>
 <text x="405.0" y="467" text-anchor="middle" data-benchmark="livecodebench-pro-25q2" data-model="bielik-11b-v3.1" data-rank="2">1.8</text>
 <rect x="477.0" y="451" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="467" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="livecodebench-pro-25q2" data-model="lfm3-1.7b" data-rank="1">32.3</text>
-<text x="625.0" y="467" text-anchor="middle" fill="#59636e" data-card="livecodebench-pro-25q2">31.7</text>
-<line x1="20" x2="680" y1="478" y2="478" stroke="#eef1f4"/>
+<text x="625.0" y="467" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="livecodebench-pro-25q2" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="467" text-anchor="middle" fill="#59636e" data-card="livecodebench-pro-25q2">31.7</text>
+<line x1="20" x2="790" y1="478" y2="478" stroke="#eef1f4"/>
 <text x="20" y="501">SciCode</text>
 <text x="295.0" y="501" text-anchor="middle" fill="#59636e" data-benchmark="scicode" data-model="slayer1b-1.09-k70000" data-rank="0">null</text>
 <line x1="385.0" x2="425.0" y1="504" y2="504" stroke="#1f2328"/>
 <text x="405.0" y="501" text-anchor="middle" data-benchmark="scicode" data-model="bielik-11b-v3.1" data-rank="2">2.4</text>
 <rect x="477.0" y="485" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="501" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="scicode" data-model="lfm3-1.7b" data-rank="1">32.6</text>
-<text x="625.0" y="501" text-anchor="middle" fill="#59636e" data-card="scicode">28.5</text>
+<text x="625.0" y="501" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="scicode" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="501" text-anchor="middle" fill="#59636e" data-card="scicode">28.5</text>
 <text x="20" y="536" font-size="13" font-weight="600" fill="#59636e">Long context</text>
-<line x1="20" x2="680" y1="546" y2="546" stroke="#eef1f4"/>
+<line x1="20" x2="790" y1="546" y2="546" stroke="#eef1f4"/>
 <text x="20" y="569">RULER 128K</text>
 <text x="295.0" y="569" text-anchor="middle" fill="#59636e" data-benchmark="ruler-128k" data-model="slayer1b-1.09-k70000" data-rank="0">null</text>
 <text x="405.0" y="569" text-anchor="middle" fill="#59636e" data-benchmark="ruler-128k" data-model="bielik-11b-v3.1" data-rank="0">null</text>
 <text x="515.0" y="569" text-anchor="middle" data-benchmark="ruler-128k" data-model="lfm3-1.7b" data-rank="0">71.7</text>
-<text x="625.0" y="569" text-anchor="middle" fill="#59636e" data-card="ruler-128k">65.6</text>
-<line x1="20" x2="680" y1="580" y2="580" stroke="#eef1f4"/>
+<text x="625.0" y="569" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="ruler-128k" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="569" text-anchor="middle" fill="#59636e" data-card="ruler-128k">65.6</text>
+<line x1="20" x2="790" y1="580" y2="580" stroke="#eef1f4"/>
 <text x="20" y="603">AA-LCR</text>
 <text x="295.0" y="603" text-anchor="middle" fill="#59636e" data-benchmark="aa-lcr" data-model="slayer1b-1.09-k70000" data-rank="0">null</text>
 <text x="405.0" y="603" text-anchor="middle" fill="#59636e" data-benchmark="aa-lcr" data-model="bielik-11b-v3.1" data-rank="0">null</text>
 <text x="515.0" y="603" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="aa-lcr" data-model="" data-rank="0">not run</text>
-<text x="625.0" y="603" text-anchor="middle" fill="#59636e" data-card="aa-lcr">52.8</text>
+<text x="625.0" y="603" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="aa-lcr" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="603" text-anchor="middle" fill="#59636e" data-card="aa-lcr">52.8</text>
 <text x="20" y="638" font-size="13" font-weight="600" fill="#59636e">Tool use</text>
-<line x1="20" x2="680" y1="648" y2="648" stroke="#eef1f4"/>
+<line x1="20" x2="790" y1="648" y2="648" stroke="#eef1f4"/>
 <text x="20" y="671">BFCL V4</text>
 <text x="295.0" y="671" text-anchor="middle" fill="#59636e" data-benchmark="bfcl-v4" data-model="slayer1b-60000" data-rank="0">null</text>
 <text x="405.0" y="671" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="bfcl-v4" data-model="bielik-11b-v3.1-vllm" data-rank="0">not run</text>
 <text x="515.0" y="671" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="bfcl-v4" data-model="" data-rank="0">not run</text>
-<text x="625.0" y="671" text-anchor="middle" fill="#59636e" data-card="bfcl-v4">71.4</text>
-<line x1="20" x2="680" y1="682" y2="682" stroke="#eef1f4"/>
+<text x="625.0" y="671" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="bfcl-v4" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="671" text-anchor="middle" fill="#59636e" data-card="bfcl-v4">71.4</text>
+<line x1="20" x2="790" y1="682" y2="682" stroke="#eef1f4"/>
 <text x="20" y="705">ToolSandbox</text>
 <text x="295.0" y="705" text-anchor="middle" fill="#59636e" data-benchmark="toolsandbox" data-model="slayer1b-1.09-k70000" data-rank="0">null</text>
 <text x="405.0" y="705" text-anchor="middle" data-benchmark="toolsandbox" data-model="bielik-11b-v3.1" data-rank="0">45.2</text>
 <text x="515.0" y="705" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="toolsandbox" data-model="lfm3-1.7b" data-rank="0">not run</text>
-<text x="625.0" y="705" text-anchor="middle" fill="#59636e" data-card="toolsandbox">80.4</text>
+<text x="625.0" y="705" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="toolsandbox" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="705" text-anchor="middle" fill="#59636e" data-card="toolsandbox">80.4</text>
 <text x="20" y="740" font-size="13" font-weight="600" fill="#59636e">Agentic coding</text>
-<line x1="20" x2="680" y1="750" y2="750" stroke="#eef1f4"/>
+<line x1="20" x2="790" y1="750" y2="750" stroke="#eef1f4"/>
 <text x="20" y="773">Terminal-Bench 2.1</text>
 <text x="295.0" y="773" text-anchor="middle" fill="#59636e" data-benchmark="terminal-bench-2-1" data-model="slayer1b-1.09-k70000" data-rank="0">null</text>
 <text x="405.0" y="773" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="terminal-bench-2-1" data-model="" data-rank="0">not run</text>
 <text x="515.0" y="773" text-anchor="middle" data-benchmark="terminal-bench-2-1" data-model="lfm3-1.7b" data-rank="0">10.6</text>
-<text x="625.0" y="773" text-anchor="middle" fill="#59636e" data-card="terminal-bench-2-1">12.9</text>
+<text x="625.0" y="773" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="terminal-bench-2-1" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="773" text-anchor="middle" fill="#59636e" data-card="terminal-bench-2-1">12.9</text>
 <text x="20" y="808" font-size="13" font-weight="600" fill="#59636e">Agents</text>
-<line x1="20" x2="680" y1="818" y2="818" stroke="#eef1f4"/>
+<line x1="20" x2="790" y1="818" y2="818" stroke="#eef1f4"/>
 <text x="20" y="841">AutomationBench</text>
 <text x="295.0" y="841" text-anchor="middle" fill="#59636e" data-benchmark="automationbench" data-model="slayer1b-60000" data-rank="0">null</text>
 <text x="405.0" y="841" text-anchor="middle" data-benchmark="automationbench" data-model="bielik-11b-v3.1-vllm" data-rank="0">0.0</text>
 <text x="515.0" y="841" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="automationbench" data-model="" data-rank="0">not run</text>
-<text x="625.0" y="841" text-anchor="middle" fill="#59636e" data-card="automationbench">41.3</text>
-<line x1="20" x2="680" y1="860" y2="860" stroke="#d1d9e0"/>
+<text x="625.0" y="841" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="automationbench" data-model="" data-rank="0">not run</text>
+<text x="735.0" y="841" text-anchor="middle" fill="#59636e" data-card="automationbench">41.3</text>
+<line x1="20" x2="790" y1="860" y2="860" stroke="#d1d9e0"/>
 <text x="20" y="880" font-size="12" fill="#59636e">Score in % (AA-Omniscience: index from −100 to 100) · * requires verification</text>
 <text x="20" y="900" font-size="12" fill="#59636e">null: the model cannot run it · not run: no score yet or by decision (reasons under Values)</text>
 <text x="20" y="920" font-size="12" fill="#59636e">Best of the scored models highlighted, second underlined (rows with two or more scores) · LFM3 card: not ours</text>

@@ -17,6 +17,7 @@ Source: [`research/benchmarks/ifeval/`](../../research/benchmarks/ifeval/README.
 | Slayer 1B 1.08 | 1.08, local GPU, raw prompt, greedy | 18.1 ± 1.7 | 541 |
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template | 55.3 ± 2.1 | 541 |
 | LFM3-1.7B | own vLLM, card settings | 94.6 ± 1.0 | 541 |
+| Wrobel-1.7B-SFT | own vLLM, greedy + repetition_penalty 1.05, non-thinking template | 66.5 ± 2.0 | 541 |
 
 ### IFBench
 
@@ -29,6 +30,7 @@ Source: [`research/benchmarks/ifbench/`](../../research/benchmarks/ifbench/READM
 | Slayer 1B 1.09 (step 60 000) | step 60 000, raw prompt, no chat template | 8.3 ± 1.6 | 300 |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template, own sampling (temperature 0.3) | 18.0 ± 2.2 | 300 |
 | LFM3-1.7B | own vLLM, card settings | 72.3 ± 2.6 | 300 |
+| Wrobel | not run | | |
 
 ### IFStruct
 
@@ -41,6 +43,7 @@ Source: [`research/benchmarks/ifstruct/`](../../research/benchmarks/ifstruct/REA
 | Slayer 1B 1.09 (step 60 000) | step 60 000, raw prompt, no chat template | 0.0 ± 0.0 | 2000 |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template, own sampling (temperature 0.3) | 32.1 ± 1.0 | 2000 |
 | LFM3-1.7B | own vLLM, card settings | 93.8 ± 0.5 | 2000 |
+| Wrobel | not run | | |
 
 ### Multi-IF
 
@@ -53,6 +56,7 @@ Source: [`research/benchmarks/multi-if/`](../../research/benchmarks/multi-if/REA
 | Slayer 1B 1.09 (step 60 000) | step 60 000, raw prompt, no chat template | not run: run stopped after 2 of 3 turns (compute budget); turn 3 ran at about 10 conversations per minute | |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template, own sampling (temperature 0.3) | 48.6 ± 0.4 | 13447 |
 | LFM3-1.7B | own vLLM, card settings | 89.1 ± 0.3 | 13447 |
+| Wrobel | not run | | |
 
 ## Knowledge
 
@@ -69,6 +73,7 @@ Source: [`research/benchmarks/gpqa-diamond/`](../../research/benchmarks/gpqa-dia
 | Slayer 1B 1.09 (step 70 000, training in progress) | not run | not run: not run yet, an open item of the README (no result file) | |
 | Bielik 11B v3.1 Instruct | local lm-eval, CoT, greedy, 8192 tokens | 37.9 ± 3.5* | 198 |
 | LFM3-1.7B | local lm-eval, CoT, greedy, 8192 tokens | 53.5 ± 3.5* | 198 |
+| Wrobel | not run | | |
 
 ### AA-Omniscience
 
@@ -81,6 +86,7 @@ Source: [`research/benchmarks/aa-omniscience/`](../../research/benchmarks/aa-omn
 | Slayer 1B 1.09 (step 60 000) | step 60 000, raw prompt, no chat template | -59.3 ± 2.1 | 600 |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template | -77.3 ± 2.6 | 600 |
 | LFM3 | not run | | |
+| Wrobel | not run | | |
 
 ### Humanity's Last Exam
 
@@ -93,6 +99,7 @@ Source: [`research/benchmarks/hle/`](../../research/benchmarks/hle/README.md) (m
 | Slayer 1B 1.09 (step 70 000, training in progress) | not run | not run: a cost decision of 2026-11-25: several GPU hours for an expected score close to zero (README) | |
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template, LFM3 card's sampling, 8192 tokens | 5.4 ± 0.5 | 2158 |
 | LFM3-1.7B | not run | not run: not run yet | |
+| Wrobel | not run | | |
 
 ## Coding
 
@@ -107,6 +114,7 @@ Source: [`research/benchmarks/livecodebench-v6/`](../../research/benchmarks/live
 | Slayer 1B 1.09 (step 70 000, training in progress) | not run | not run: a cost decision: Slayer 1B passed 0 of the 30 Python tasks of PAPER.md, H5.1, so the benchmark was judged not worth its cost (README, Deviations; no result file) | |
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template, no reasoning (API default) | 16.7 ± 1.1 | 1055 |
 | LFM3-1.7B | own vLLM, thinking | 72.0 ± 1.4 | 1055 |
+| Wrobel | not run | | |
 
 ### LiveCodeBench Pro 25Q2
 
@@ -119,6 +127,7 @@ Source: [`research/benchmarks/livecodebench-pro-25q2/`](../../research/benchmark
 | Slayer 1B 1.09 (step 70 000, training in progress) | step 70 000, raw prompt, no chat template, greedy, context 4096 | 0.0 ± 0.0 | 167 |
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template | 1.8 ± 1.0 | 167 |
 | LFM3-1.7B | own vLLM, thinking | 32.3 ± 3.6 | 167 |
+| Wrobel | not run | | |
 
 ### SciCode
 
@@ -131,6 +140,7 @@ Source: [`research/benchmarks/scicode/`](../../research/benchmarks/scicode/READM
 | Slayer 1B 1.09 (step 70 000, training in progress) | step 70 000, raw prompt, no chat template, greedy, context 4096 | null: with background, 216 of 288 prompts leave fewer than 256 of its 4096 context tokens for the answer, so the score is null (README, PROTOCOL.md Amendment 3) | |
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template | 2.4 ± 1.0 | 288 |
 | LFM3-1.7B | own vLLM, thinking, with background | 32.6 ± 3.6 | 288 |
+| Wrobel | not run | | |
 
 ## Long context
 
@@ -145,6 +155,7 @@ Source: [`research/benchmarks/ruler-128k/`](../../research/benchmarks/ruler-128k
 | Slayer 1B 1.09 (step 70 000, training in progress) | 4096-token context | null: the 4096-token context window does not hold a 131072-token RULER sample | |
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template, 32768-token context | null: the 32768-token context window does not hold a 131072-token RULER sample | |
 | LFM3-1.7B | own vLLM, 262144 tokens | 71.7 ± 0.9 | 650 |
+| Wrobel | not run | | |
 
 ### AA-LCR
 
@@ -155,6 +166,7 @@ Source: [`research/benchmarks/aa-lcr/`](../../research/benchmarks/aa-lcr/README.
 | Slayer 1B 1.09 (step 70 000, training in progress) | 4096-token context | null: the 4096-token window holds no AA-LCR prompt (shortest 85211 tokens) | |
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template, 32768-token context | null: the 32768-token window holds no AA-LCR prompt (shortest 100913 tokens) | |
 | LFM3 | not run | | |
+| Wrobel | not run | | |
 
 ## Tool use
 
@@ -169,6 +181,7 @@ Source: [`research/benchmarks/bfcl-v4/`](../../research/benchmarks/bfcl-v4/READM
 | Slayer 1B 1.09 (step 60 000) | step 60 000 | null: Slayer 1B is a base model without a chat template or tool-calling format; the serving endpoint rejects requests with tools (HTTP 400), so no syntactically valid call is possible. | |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template | not run: Overall Acc needs the web_search categories (200 tasks, 40% x 1/2 of the weight), which were not run: they need a search API key. See other_metrics. | |
 | LFM3 | not run | | |
+| Wrobel | not run | | |
 
 ### ToolSandbox
 
@@ -181,6 +194,7 @@ Source: [`research/benchmarks/toolsandbox/`](../../research/benchmarks/toolsandb
 | Slayer 1B 1.09 (step 70 000, training in progress) | not run | null: base model without a chat template or a tool-call format, so the agent cannot drive it | |
 | Bielik 11B v3.1 Instruct | Fabryka API, chat template, temperature 0, Claude Haiku 5.5 user simulator | 45.2 ± 3.7 | 808 |
 | LFM3-1.7B | not run | not run: not run yet | |
+| Wrobel | not run | | |
 
 ## Agentic coding
 
@@ -193,6 +207,7 @@ Source: [`research/benchmarks/terminal-bench-2-1/`](../../research/benchmarks/te
 | Slayer 1B 1.09 (step 70 000, training in progress) | step 70 000 | null: base model without a chat template or a tool-call format, so the agent cannot drive it | |
 | Bielik 11B | not run | | |
 | LFM3-1.7B | own vLLM, OpenCode, 5 trials per task | 10.6 ± 2.7 | 89 |
+| Wrobel | not run | | |
 
 ## Agents
 
@@ -205,3 +220,4 @@ Source: [`research/benchmarks/automationbench/`](../../research/benchmarks/autom
 | Slayer 1B 1.09 (step 60 000) | step 60 000 | null: Slayer 1B is a base model without a chat template or tool-calling format; the serving endpoint rejects requests with tools (HTTP 400), so no syntactically valid call is possible. | |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template | 0.0 ± 0.0 | 600 |
 | LFM3 | not run | | |
+| Wrobel | not run | | |
