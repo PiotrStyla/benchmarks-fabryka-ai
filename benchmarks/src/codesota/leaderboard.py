@@ -76,6 +76,7 @@ MODELS: Final[dict[str, Model]] = {
         Model("bielik-11b-v3.1-vllm-no-provider", "Bielik 11B v3.1 Instruct", "instruct", "Bielik"),
         Model("bielik-11b-v3.1-vllm-t0.3", "Bielik 11B v3.1 Instruct", "instruct", "Bielik"),
         Model("lfm3-1.7b-ifeval", "LFM3-1.7B", "instruct", "Liquid"),
+        Model("wrobel-1.7b-sft", "Wrobel-1.7B-SFT", "instruct", "Slayer"),
         Model("slayer1b-1.08-modal", "Slayer 1B 1.08", "base", "Slayer"),
     )
 }
@@ -215,6 +216,7 @@ IFEVAL_ROWS: Final = (
         "own vLLM, chat template, own sampling (temperature 0.3)",
     ),
     ("lfm3-1.7b", "lfm3-1.7b-ifeval", "own vLLM, card settings, reasoning on"),
+    ("wrobel-1.7b-sft", "wrobel-1.7b-sft", "own vLLM, greedy + repetition_penalty 1.05, non-thinking template"),
 )
 # The source README's reading of Slayer's score (research/benchmarks/ifeval/README.md, Deviations).
 SLAYER_IFEVAL_NOTE: Final = (
