@@ -66,14 +66,14 @@ Source: [`research/benchmarks/gpqa-diamond/`](../../research/benchmarks/gpqa-dia
 
 **Requires verification:** an exploratory local run, which the benchmark's README marks as a draft: its main row (Fabryka API, the card's settings) is not computed, and these values do not close its issue (#302).
 
-**Note:** the exploratory run caps answers at 8192 tokens, and 74 of LFM3's 198 answers are cut there (13 of them still score correct). With a larger cap LFM3 reaches 58.59 at 16384 and 62.63 to 64.65 at 32768 (two compositions), within noise of the card's 63.37. Bielik is not limited by the cap (36.36 at 2048). Both models ran locally with lm-eval, on different GPUs.
+**Note:** the exploratory run caps answers at 8192 tokens, and 74 of LFM3's 198 answers are cut there (13 of them still score correct). With a larger cap LFM3 reaches 58.59 at 16384 and 62.63 to 64.65 at 32768 (two compositions), within noise of the card's 63.37. Bielik is not limited by the cap (36.36 at 2048). Both models ran locally with lm-eval, on different GPUs. Wrobel-1.7B-SFT ran through a vLLM server in float16 with the card's recommended inference parameters (greedy + repetition_penalty 1.05, non-thinking template): 22 of its 198 answers are cut at 8192 and it scores 29.8 against the card's 30.30.
 
 | model | how it ran | value | n |
 |---|---|---:|---:|
 | Slayer 1B 1.09 (step 70 000, training in progress) | not run | not run: not run yet, an open item of the README (no result file) | |
 | Bielik 11B v3.1 Instruct | local lm-eval, CoT, greedy, 8192 tokens | 37.9 ± 3.5* | 198 |
 | LFM3-1.7B | local lm-eval, CoT, greedy, 8192 tokens | 53.5 ± 3.5* | 198 |
-| Wrobel | not run | | |
+| Wrobel-1.7B-SFT | local lm-eval via vLLM, CoT, greedy, 8192 tokens, repetition_penalty 1.05 | 29.8 ± 3.2* | 198 |
 
 ### AA-Omniscience
 

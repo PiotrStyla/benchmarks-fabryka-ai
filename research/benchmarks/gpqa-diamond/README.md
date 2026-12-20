@@ -13,7 +13,9 @@ come from a local exploratory run on rented GPUs and do not close issue #302. Se
   `83022cefff930aea54f654c0b282e74b9eeda5c6`, 198 questions (full Diamond). Gated: needs consent on Hugging Face
 - Metric: `exact_match` with the `flexible-extract` filter (see Deviations for `strict-match`)
 - Settings (our run): 0-shot chain of thought, chat template, greedy (`do_sample=false`, `temperature=0.0`),
-  stop `</s>`, bf16, `max_gen_toks` 8192 (also 2048, 16384 and a composed 32768, see below), 1 trial
+  stop `</s>`, bf16, `max_gen_toks` 8192 (also 2048, 16384 and a composed 32768, see below), 1 trial. Wrobel-1.7B-SFT:
+  the card's recommended inference parameters (`enable_thinking=False`, greedy, `repetition_penalty=1.05`), 8192
+  tokens, served by vLLM 0.34.0 in float16 (see Deviations)
 - Card settings (reference, LFM3-1.7B): temperature 0.6, top_p 0.95, reasoning on, output limited only by the
   context window (262144), served with vLLM in bf16. GPQA is not among the card's exceptions. CoT, number of
   shots and answer extraction method are not stated on the card
@@ -26,6 +28,8 @@ come from a local exploratory run on rented GPUs and do not close issue #302. Se
 | LFM3-1.7B card | Liquid AI model card, GPQA Diamond (settings above; not reproduced by us) | 63.37 | - | - | - |
 | LFM3-1.7B (`lfm3-1.7b`) | local RTX A4000, lm-eval CoT greedy, 8192 tokens, batch 22 | 53.54 | 3.54 | 198 | 2026-11-19 |
 | Bielik 11B v3.1 (`bielik-11b-v3.1`) | local RTX 5090, lm-eval CoT greedy, 8192 tokens, batch 1 | 37.88 | 3.45 | 198 | 2026-11-20 |
+| Wrobel-1.7B-SFT card | SlayerLab model card, GPQA Diamond (0-shot; settings not stated) | 30.30 | - | - | - |
+| Wrobel 1.7B SFT (`wrobel-1.7b-sft`) | local RTX 2080 Ti, vLLM 0.34.0 float16, lm-eval CoT greedy, repetition_penalty 1.05, 8192 tokens, 16 concurrent | 29.80 | 3.25 | 198 | 2026-12-20 |
 | LFM3-1.7B (`lfm3-1.7b-2048`) | local RTX 5090, lm-eval CoT greedy, 2048 tokens, batch 1 | 29.29 | 3.24 | 198 | 2026-11-19 |
 | Bielik 11B v3.1 (`bielik-11b-v3.1-2048`) | local RTX 5090, lm-eval CoT greedy, 2048 tokens, batch 1 | 36.36 | 3.43 | 198 | 2026-11-19 |
 | LFM3-1.7B (`lfm3-1.7b-16k`) | rented RTX 3090, lm-eval CoT greedy, 16384 tokens, batch 16 | 58.59 | 3.51 | 198 | 2026-11-21 |
@@ -73,6 +77,15 @@ at 32768 both compositions are drawn (filled A, hollow B).
 so this is not a reproduction of the card. Against the card's point value (no card SE, so the uncertainty is
 understated): composition A is +1.28 points (z = +0.38, within noise), composition B is -0.74 points (z = -0.22,
 within noise). That is consistent with the card at a large budget, nothing stronger.
+
+**Wrobel-1.7B-SFT** (2026-12-20) scores 29.80 (59/198) at the same 8192-token budget, with the model card's recommended
+inference parameters — `enable_thinking=False`, greedy, `repetition_penalty=1.05` — served by vLLM 0.34.0 in float16
+on an RTX 2080 Ti (Deviations). Its card reports 30.30 for GPQA Diamond 0-shot (settings not stated), 0.15 of our
+SE above the run (no card SE, so the uncertainty is understated). 22 of its 198 answers reach the 8192-token cap
+(tokenizer count, the `truncation_flags.py` rule; the 8192 file carries no `truncated_8192` flag, as for LFM3), and
+32 of 198 contain an "answer is" phrase: the answers end with `#### (D)` or `### Final Answer: #### (B)`, which
+`flexible-extract` reads; `strict-match` is 0. No paired test against the other rows: the backend (vLLM,
+`local-chat-completions`), dtype (float16) and GPU differ, so a paired difference would not be like-for-like.
 
 ### Paired tests
 
@@ -130,12 +143,26 @@ still reach the cap.
   (+1.52 ± 2.91 points, z = 0.52, noise).
 - **Harness version.** We used lm-eval 0.4.13 (from `pip freeze` on the pod; it was not saved in `results.json`),
   transformers 5.22.1, torch 2.8.0+cu128. The repo pin elsewhere is 0.4.9.1. Not reconciled.
-- **Backend.** All runs use the lm-eval HuggingFace backend (`model: hf`, the `HFLM` class) on transformers in bf16
-  with greedy decoding, confirmed in each run's `config.model`. No llama.cpp or GGUF, and no vLLM, was used for these
-  GPQA numbers (the IFEval card's vLLM path is separate). So truncation is the HF generator reaching `max_gen_toks`,
-  not a quantised-runtime artifact.
+- **Backend.** All rows except Wrobel-1.7B-SFT use the lm-eval HuggingFace backend (`model: hf`, the `HFLM` class) on
+  transformers in bf16 with greedy decoding, confirmed in each run's `config.model`. No llama.cpp or GGUF was used
+  for these GPQA numbers (the IFEval card's vLLM path is separate). So truncation is the HF generator reaching
+  `max_gen_toks`, not a quantised-runtime artifact. The Wrobel row uses vLLM instead; see the next bullet.
+- **Wrobel-1.7B-SFT ran through vLLM in float16.** The card gives no GPQA settings, so its recommended inference
+  parameters apply (as in the IFEval benchmark): `enable_thinking=False`, greedy, `repetition_penalty=1.05`, 8192
+  output tokens. On the rented Turing RTX 2080 Ti the lm-eval HuggingFace backend generated the batch of 8 in
+  lockstep until its longest answer at about 8 tokens/s per sequence: the first batch of 8 took 17 minutes
+  (`1/198 [16:52<55:23:41]`), so the run was stopped and repeated through a vLLM 0.34.0 server (`wrobel.sh`,
+  `--dtype float16` because Turing has no bf16 matmul path; TRITON_ATTN backend; `--gpu-memory-utilization 0.85`)
+  with lm-eval 0.4.13 `local-chat-completions`, 16 concurrent requests, the same task
+  (`gpqa_diamond_cot_zeroshot_pinned`, task version 2.2, dataset revision pinned to `83022cef...` as in `run.sh`),
+  the same `gen_kwargs` (greedy, `max_gen_toks` 8192, stop `</s>`, plus `repetition_penalty` forwarded in the
+  payload) and the non-thinking template (a copy of the checkpoint's `chat_template.jinja` with the
+  `enable_thinking` default flipped to false, as the checkpoint defaults it to true; vLLM has no
+  `--chat-template-kwargs`). The full run took 5.5 minutes. A separate fix: `run.sh`'s venv line lacked
+  `accelerate`, which lm-eval 0.4.13's `hf` backend imports (the published runs used a pod-side runner).
 - **Hardware and batch differ between cells**: LFM3 8192 on RTX A4000 (batch 22), Bielik 8192 on RTX 5090
-  (batch 1), LFM3 16384 on RTX 3090 (batch 16), both 2048 runs on RTX 5090 (batch 1). Greedy decoding is
+  (batch 1), LFM3 16384 on RTX 3090 (batch 16), both 2048 runs on RTX 5090 (batch 1), Wrobel 1.7B SFT on RTX
+  2080 Ti (vLLM server, 16 concurrent requests). Greedy decoding is
   deterministic in theory, but bf16 with padding flips single tokens (a smoke test showed this). The 8192 comparison
   between the models mixes both GPUs and batch sizes; we did not run the two models on one GPU at one batch size, so
   the 15.66 ± 4.59 point difference at 8192 (z = 3.41) is not separated from that effect. The 2048 comparison has the
@@ -180,6 +207,7 @@ still reach the cap.
 export HF_TOKEN=hf_...          # consent to the gated Idavidrein/gpqa dataset required
 bash run.sh lfm3-1.7b           # CUDA GPU, 8192 tokens, output in out/lfm3-1.7b-8192
 bash run.sh bielik-11b-v3.1
+bash wrobel.sh                  # Wrobel-1.7B-SFT on vLLM 0.34.0 (float16) + lm-eval local-chat-completions, 8192 tokens
 MAX_GEN_TOKS=16384 BATCH_SIZE=16 bash run.sh lfm3-1.7b   # output in out/lfm3-1.7b-16384, the 8192 output is kept
 bash run.sh lfm3-1.7b --limit 5 # smoke test
 ```
@@ -190,6 +218,7 @@ text and model output, so they stay local) with the scripts in `scripts/`, stand
 ```bash
 # 1. flags from a run's samples: doc_id, exact_match (flexible-extract), answer_is_present
 python scripts/samples_to_flags.py out/lfm3-1.7b-16384/<model dir>/samples_*.jsonl results/lfm3-1.7b-16k.jsonl.gz
+python scripts/samples_to_flags.py out/wrobel-1.7b-sft-8192/wrobel/samples_*.jsonl results/wrobel-1.7b-sft.jsonl.gz
 # 2. truncation flag (needs transformers and the LFM3 tokenizer)
 python scripts/truncation_flags.py out/lfm3-1.7b-16384/<model dir>/samples_*.jsonl results/lfm3-1.7b-16k.jsonl.gz 16384 <path to LFM3 weights>
 # 3. the re-run subset (truncated at 16384 or no "answer is"), then re-run only those items at 32768
@@ -201,3 +230,4 @@ python scripts/compose_32k.py results/lfm3-1.7b-16k.jsonl.gz results/lfm3-1.7b-3
 ```
 
 This reproduces the exploratory local run only. The official path is the Fabryka API at the card settings.
+`wrobel.sh` is the Wrobel-1.7B-SFT row of Results (vLLM; see Deviations) and runs `samples_to_flags.py` itself.

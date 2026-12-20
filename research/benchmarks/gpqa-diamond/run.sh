@@ -4,6 +4,9 @@
 #        SAMPLES_JSON=<file>  run only the doc_ids in it (lm-eval --samples; scripts/select_rerun_subset.py writes one)
 #   bielik-11b-v3.1  speakleash/Bielik-11B-v3.1-Instruct @ d6e755d356ad418d0f0e30b8c428db267415ddb9
 #   lfm3-1.7b        LiquidAI/LFM3-1.7B @ 1da06bec6a819da10b54c67e5c90972b46d81871 (trust_remote_code)
+#   wrobel-1.7b-sft  SlayerLab/Wrobel-1.7B-SFT @ 8ad9e71dfc1ee58a111acb1ec3c444c11af39a3c (trust_remote_code,
+#                    enable_thinking=false and repetition_penalty 1.05: the card's recommended inference
+#                    parameters, as in the IFEval run; the template's enable_thinking default is true)
 # NOTE: the official path should be the Fabryka API at the LFM3-1.7B card settings (temperature 0.6, top_p 0.95,
 # reasoning on, no output limit). This script reproduces the exploratory local run only (greedy, local GPU).
 # Syntax-checked only (bash -n); not run on a GPU here.
@@ -29,6 +32,8 @@ OUT="${OUT_DIR:-$HERE/out}/$MODEL-$MAX_GEN_TOKS"   # budget in the path: a 16384
 DATASET_REV="83022cefff930aea54f654c0b282e74b9eeda5c6"   # Idavidrein/gpqa, config gpqa_diamond (198 questions)
 TORCH_INDEX="https://download.pytorch.org/whl/cu128"
 
+EXTRA=""
+GEN_EXTRA=""
 case "$MODEL" in
   bielik-11b-v3.1)
     REPO="speakleash/Bielik-11B-v3.1-Instruct"; REVISION="d6e755d356ad418d0f0e30b8c428db267415ddb9"
@@ -36,14 +41,19 @@ case "$MODEL" in
   lfm3-1.7b)
     REPO="LiquidAI/LFM3-1.7B"; REVISION="1da06bec6a819da10b54c67e5c90972b46d81871"
     TRUST=",trust_remote_code=True"; BATCH="${BATCH_SIZE:-22}" ;;
-  *) echo "unknown model-id: $MODEL (bielik-11b-v3.1 | lfm3-1.7b)" >&2; exit 2 ;;
+  wrobel-1.7b-sft)
+    REPO="SlayerLab/Wrobel-1.7B-SFT"; REVISION="8ad9e71dfc1ee58a111acb1ec3c444c11af39a3c"
+    TRUST=",trust_remote_code=True"; EXTRA=",enable_thinking=false"; GEN_EXTRA=",repetition_penalty=1.05"
+    BATCH="${BATCH_SIZE:-8}" ;;
+  *) echo "unknown model-id: $MODEL (bielik-11b-v3.1 | lfm3-1.7b | wrobel-1.7b-sft)" >&2; exit 2 ;;
 esac
 
 [[ -d "$VENV" ]] || uv venv --python 3.12 "$VENV"
 BIN="$VENV/bin"
 PY="$BIN/python"
 uv pip install --python "$PY" --index-url "$TORCH_INDEX" "torch==2.8.0"
-uv pip install --python "$PY" "lm-eval==$LM_EVAL_VERSION" "transformers==5.22.1" huggingface_hub
+# accelerate: lm-eval 0.4.13's hf backend imports it, but it is not among lm-eval's core dependencies.
+uv pip install --python "$PY" "lm-eval==$LM_EVAL_VERSION" "transformers==5.22.1" huggingface_hub accelerate
 WEIGHTS="$("$PY" -c "from huggingface_hub import snapshot_download as s; print(s('$REPO', revision='$REVISION'))")"
 
 # Pin the dataset revision at run time. The stock task has no `revision`, so lm-eval would load whatever "main" is
@@ -61,11 +71,11 @@ YAML
 
 "$BIN/lm_eval" \
   --model hf \
-  --model_args "pretrained=$WEIGHTS,dtype=bfloat16$TRUST" \
+  --model_args "pretrained=$WEIGHTS,dtype=bfloat16$TRUST$EXTRA" \
   --include_path "$TASKDIR" \
   --tasks "$TASK" \
   --apply_chat_template \
-  --gen_kwargs "max_gen_toks=$MAX_GEN_TOKS,do_sample=false,temperature=0.0" \
+  --gen_kwargs "max_gen_toks=$MAX_GEN_TOKS,do_sample=false,temperature=0.0$GEN_EXTRA" \
   --batch_size "$BATCH" \
   --log_samples --output_path "$OUT" "${LIMIT[@]}" "${SUBSET[@]}"
 

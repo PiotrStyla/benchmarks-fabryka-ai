@@ -57,7 +57,7 @@
 <text x="405.0" y="297" text-anchor="middle" data-benchmark="gpqa-diamond" data-model="bielik-11b-v3.1" data-rank="2">37.9*</text>
 <rect x="477.0" y="281" width="76" height="22" rx="5" fill="#4a1d22"/>
 <text x="515.0" y="297" text-anchor="middle" font-weight="700" fill="#ff8a80" data-benchmark="gpqa-diamond" data-model="lfm3-1.7b" data-rank="1">53.5*</text>
-<text x="625.0" y="297" text-anchor="middle" fill="#9198a1" font-size="12" data-benchmark="gpqa-diamond" data-model="" data-rank="0">not run</text>
+<text x="625.0" y="297" text-anchor="middle" data-benchmark="gpqa-diamond" data-model="wrobel-1.7b-sft" data-rank="3">29.8*</text>
 <text x="735.0" y="297" text-anchor="middle" fill="#9198a1" data-card="gpqa-diamond">63.4</text>
 <line x1="20" x2="790" y1="308" y2="308" stroke="#21262d"/>
 <text x="20" y="331">AA-Omniscience</text>

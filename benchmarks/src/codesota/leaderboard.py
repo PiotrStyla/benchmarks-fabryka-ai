@@ -335,6 +335,7 @@ CARD_SAMPLING_NOTE: Final = (
 )
 API: Final = "Fabryka API, chat template"
 LM_EVAL: Final = "local lm-eval, CoT, greedy, 8192 tokens"
+LM_EVAL_VLLM: Final = "local lm-eval via vLLM, CoT, greedy, 8192 tokens, repetition_penalty 1.05"
 SLAYER_RAW: Final = "raw prompt, no chat template"
 STEP_60K: Final = f"step 60 000, {SLAYER_RAW}"
 API_BENCHMARKS: Final[tuple[ApiBenchmark, ...]] = (
@@ -437,8 +438,8 @@ API_BENCHMARKS: Final[tuple[ApiBenchmark, ...]] = (
         "Knowledge",
         "gpqa-diamond",
         "percent",
-        {"slayer": LATEST_SLAYER, "bielik": "bielik-11b-v3.1", "lfm3": "lfm3-1.7b"},
-        {"slayer": "not run", "bielik": LM_EVAL, "lfm3": LM_EVAL},
+        {"slayer": LATEST_SLAYER, "bielik": "bielik-11b-v3.1", "lfm3": "lfm3-1.7b", "wrobel": "wrobel-1.7b-sft"},
+        {"slayer": "not run", "bielik": LM_EVAL, "lfm3": LM_EVAL, "wrobel": LM_EVAL_VLLM},
         63.37,
         caveat="an exploratory local run, which the benchmark's README marks as a draft: its main row (Fabryka API, "
         "the card's settings) is not computed, and these values do not close its issue (#302)",
@@ -446,7 +447,9 @@ API_BENCHMARKS: Final[tuple[ApiBenchmark, ...]] = (
         note="the exploratory run caps answers at 8192 tokens, and 74 of LFM3's 198 answers are cut there (13 of "
         "them still score correct). With a larger cap LFM3 reaches 58.59 at 16384 and 62.63 to 64.65 at 32768 (two "
         "compositions), within noise of the card's 63.37. Bielik is not limited by the cap (36.36 at 2048). Both "
-        "models ran locally with lm-eval, on different GPUs",
+        "models ran locally with lm-eval, on different GPUs. Wrobel-1.7B-SFT ran through a vLLM server in float16 "
+        "with the card's recommended inference parameters (greedy + repetition_penalty 1.05, non-thinking template): "
+        "22 of its 198 answers are cut at 8192 and it scores 29.8 against the card's 30.30",
     ),
     ApiBenchmark(
         "aa-omniscience",

@@ -1,0 +1,30 @@
+{
+  "benchmark": "GPQA Diamond (exploratory, CoT zero-shot)",
+  "model": "wrobel-1.7b-sft",
+  "metric": "exact_match (flexible-extract)",
+  "score": 29.8,
+  "stderr": 3.25,
+  "n": 198,
+  "date": "2026-12-20",
+  "harness": "https://github.com/EleutherAI/lm-evaluation-harness v0.4.13, task gpqa_diamond_cot_zeroshot (task version 2.2); repo pin is 0.4.9.1 (unreconciled)",
+  "data": "https://huggingface.co/datasets/Idavidrein/gpqa, config gpqa_diamond @ 83022cefff930aea54f654c0b282e74b9eeda5c6 (gated), 198 questions",
+  "settings": {
+    "model_weights": "SlayerLab/Wrobel-1.7B-SFT @ 8ad9e71dfc1ee58a111acb1ec3c444c11af39a3c",
+    "dtype": "float16 (bf16 weights; the RTX 2080 Ti, Turing, has no bf16 matmul path)",
+    "decoding": "greedy (do_sample=false, temperature=0.0), repetition_penalty=1.05",
+    "stop": [
+      "</s>"
+    ],
+    "shots": 0,
+    "cot": true,
+    "chat_template": true,
+    "enable_thinking": false,
+    "max_gen_toks": 8192,
+    "hardware": "RTX 2080 Ti (22 GB), vLLM 0.34.0 server (TRITON_ATTN), 16 concurrent requests",
+    "vllm": "0.34.0 (torch 2.14.0+cu130, transformers 5.22.2)",
+    "scoring": "lm-eval 0.4.13 local-chat-completions (torch 2.8.0+cu128, transformers 5.22.1)",
+    "trials": 1,
+    "trust_remote_code": true
+  },
+  "deviations": "see README.md, Deviations"
+}
