@@ -18,8 +18,9 @@ answer is checked by the harness's rule-based verifiers, without a judge model.
   components and per-language results are in `other_metrics`
 - Settings: three turns, 1 trial, seed 20261119. Bielik: its own sampling (temperature 0.3, top_p 1.0) in the main
   row, the LFM3-1.7B card's (temperature 0.6, top_p 0.95) in the second; up to 8192 new tokens per turn. LFM3-1.7B:
-  the card's settings, reasoning on, up to 32768 new tokens per turn. Slayer: greedy, up to 1280 new tokens per
-  turn, raw text
+  the card's settings, reasoning on, up to 32768 new tokens per turn. Wrobel-1.7B-SFT: its recommended inference
+  parameters, as in the IFEval run — greedy, repetition_penalty 1.05 (set on the server), non-thinking template,
+  up to 4096 new tokens per turn. Slayer: greedy, up to 1280 new tokens per turn, raw text
 - Extra services: none
 
 ## Results
@@ -28,6 +29,7 @@ answer is checked by the harness's rule-based verifiers, without a judge model.
 |---|---|---|---|---|
 | Bielik 11B v3.1, own vLLM, own sampling (`bielik-11b-v3.1-vllm-t0.3`) | 48.58 | 0.43 | 13447 | 2026-11-28 |
 | Bielik 11B v3.1, own vLLM, LFM3-1.7B card sampling (`bielik-11b-v3.1-vllm`) | 48.66 | 0.44 | 13447 | 2026-11-19 |
+| Wrobel 1.7B SFT, own vLLM, greedy + repetition_penalty 1.05, 4096 tokens (`wrobel-1.7b-sft`) | 53.49 | 0.44 | 13447 | 2026-12-20 |
 | LFM3-1.7B, own vLLM, card settings (`lfm3-1.7b`) | 89.10 | 0.31 | 13447 | 2026-11-28 |
 | Slayer 1B, step 60000 (`slayer1b-60000`) | null | null | 0 | 2026-11-19 |
 | LFM3-1.7B, model card | 89.10 | | | |
@@ -47,6 +49,13 @@ Bielik's overall with the card's sampling falls with each turn: 62.21, 46.32 and
 prompt-level strict falls from 56.39 to 29.95 and 15.28, while instruction-level strict stays between 64.33 and
 56.54. All 13447 requests of both Bielik runs got an answer (no turn scored as failed).
 By language, turn 1 ranges from 68.78 (English) to 54.03 (Russian).
+
+Wrobel-1.7B-SFT scores 53.49, above both Bielik rows and below LFM3-1.7B. Its overall falls faster than Bielik's
+across the three turns: 68.03, 52.00 and 40.44; prompt-level strict falls from 62.70 to 35.88 and 18.13, while
+instruction-level strict stays between 69.88 and 59.26. By language, turn 1 ranges from 73.06 (English) to 60.62
+(Russian); turn 3 from 48.21 (English) to 26.74 (Russian). 1671 of the 13447 answers (499, 549 and 623 in turns 1
+to 3) run into the 4096-token limit; all 13447 scored turns have an answer (no turn scored as failed, no empty
+answer).
 
 Trivial answers do not score 0 here: repeating the turn's instruction scores 28.73 prompt-level strict in turn 1,
 the model's own answers shuffled across conversations of the same language 10.89, and an empty answer 0.00.
@@ -102,11 +111,21 @@ and loose verdicts per instruction, whether the turn was scored as failed becaus
   to `</think>`, out of the answer, so the harness scores and carries into the next turn only the answer.
 - **Output limit per turn instead of "no limit".** The harness sends one fixed `max_new_tokens` for every turn; the
   card gives no limit. Bielik: 8192, so three answers take at most 24576 of the 32768-token context. LFM3-1.7B:
-  32768, as in the IFEval benchmark, because its reasoning comes before the answer.
+  32768, as in the IFEval benchmark, because its reasoning comes before the answer. Wrobel-1.7B-SFT: 4096, the
+  length the SFT was trained at; three answers take at most 12288 of the served 24576-token context (the three
+  questions of a conversation add at most 629 tokens, so a turn-3 prompt is at most about 8800 tokens).
+- **Wrobel-1.7B-SFT on our vLLM.** [SlayerLab/Wrobel-1.7B-SFT](https://huggingface.co/SlayerLab/Wrobel-1.7B-SFT) @
+  `8ad9e71dfc1ee58a111acb1ec3c444c11af39a3c`, bfloat16, vLLM 0.34.0
+  ([`research/common/vllm_wrobel.sh`](../../common/vllm_wrobel.sh)) on a rented NVIDIA GeForce RTX 3060 12 GB. The
+  card gives no evaluation settings for this benchmark; its recommended inference parameters apply, as in the
+  IFEval benchmark: greedy, `repetition_penalty` 1.05 to stop greedy newline loops, and the non-thinking template
+  (the checkpoint's `chat_template.jinja` defaults `enable_thinking` to true; `vllm_wrobel.sh` serves a copy with
+  the default flipped to false, since vLLM 0.34.0 has no `--chat-template-kwargs`). `--generation-config vllm`:
+  no sampling defaults from a model generation config; `top_p` stays 1.0, unused with greedy decoding.
 - **Patched API client.** `patch_api_client.py` makes two edits to the harness's `api_client.py`: the Anthropic,
   Gemini and Mistral libraries are imported inside their own backends (the Gemini and Mistral packages conflict with
-  the vLLM environment), and our served model names (`bielik`, `bielik-t0.3`, `lfm3`, `slayer`) are added to the
-  model names of the OpenAI-compatible backend. No backend's behaviour changes. `run.sh` points that backend at the
+  the vLLM environment), and our served model names (`bielik`, `bielik-t0.3`, `lfm3`, `wrobel`, `slayer`) are added
+  to the model names of the OpenAI-compatible backend. No backend's behaviour changes. `run.sh` points that backend at the
   local server (`OPENAI_BASE_URL`,
   `OPENAI_API_KEY=EMPTY`). The `harness` field of the results files names the patched upstream file
   (`api_client.py` @ `1cdb53ed18499ad729e0766e5d3099dd5344406f`).
@@ -126,7 +145,7 @@ and loose verdicts per instruction, whether the turn was scored as failed becaus
   [`research/common/slayer_serving/`](../../common/slayer_serving/). The results were produced with byte-identical
   copies kept in this directory before the move; the shared README lists their hashes.
 - **Requests are batched.** 32 conversations at a time (`--max_workers 32`) for the card-sampling row; 64 for the
-  own-sampling row and 128 for LFM3-1.7B (32 per GPU), batched by the server.
+  own-sampling row, 128 for LFM3-1.7B (32 per GPU) and 32 for Wrobel-1.7B-SFT, batched by the server.
 
 ## Reproduce
 
@@ -137,9 +156,12 @@ HF_TOKEN=hf_... bash vllm.sh bielik-11b-v3.1-vllm-t0.3   # Bielik's own sampling
 bash run.sh bielik-11b-v3.1-vllm-t0.3
 bash ../../common/vllm_lfm3.sh              # LFM3-1.7B, no token; DATA_PARALLEL=N for N GPUs
 bash run.sh lfm3-1.7b
+bash ../../common/vllm_wrobel.sh            # Wrobel-1.7B-SFT, one 12 GB GPU or more, no token
+bash run.sh wrobel-1.7b-sft
 bash run.sh slayer1b-60000                  # one CUDA GPU with at least 24 GB; starts slayer_server.py itself
 ```
 
 `--limit 5` keeps only the first 5 conversations (all their turns) and writes to `out/limit/`. `BASE_URL` points
-`run.sh` at another endpoint that serves the model under the name `run.sh` checks (`bielik`, `bielik-t0.3`, `lfm3`).
+`run.sh` at another endpoint that serves the model under the name `run.sh` checks (`bielik`, `bielik-t0.3`, `lfm3`,
+`wrobel`).
 `WORKERS` sets the number of parallel conversations (default 32). `requirements.txt` pins the harness environment.

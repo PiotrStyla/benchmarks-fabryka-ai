@@ -414,8 +414,18 @@ API_BENCHMARKS: Final[tuple[ApiBenchmark, ...]] = (
         "Instruction following",
         "multi-if",
         "percent",
-        {"slayer": "slayer1b-60000", "bielik": "bielik-11b-v3.1-vllm-t0.3", "lfm3": "lfm3-1.7b"},
-        {"slayer": STEP_60K, "bielik": OWN_SAMPLING, "lfm3": LFM3_CARD},
+        {
+            "slayer": "slayer1b-60000",
+            "bielik": "bielik-11b-v3.1-vllm-t0.3",
+            "lfm3": "lfm3-1.7b",
+            "wrobel": "wrobel-1.7b-sft",
+        },
+        {
+            "slayer": STEP_60K,
+            "bielik": OWN_SAMPLING,
+            "lfm3": LFM3_CARD,
+            "wrobel": "own vLLM, greedy + repetition_penalty 1.05, non-thinking template",
+        },
         89.10,
         not_run={"slayer": "run stopped for compute budget"},
         note="n counts turns: 13447 turns of 4501 conversations; the standard error is a cluster bootstrap over "

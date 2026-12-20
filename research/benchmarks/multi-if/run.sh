@@ -4,6 +4,7 @@
 #                              LFM3-1.7B card sampling, start it with `bash vllm.sh` (served model name "bielik")
 #   bielik-11b-v3.1-vllm-t0.3  the same, Bielik's own sampling: `bash vllm.sh bielik-11b-v3.1-vllm-t0.3`
 #   lfm3-1.7b                  LFM3-1.7B served by vLLM at BASE_URL: `bash ../../common/vllm_lfm3.sh`
+#   wrobel-1.7b-sft            Wrobel-1.7B-SFT served by vLLM at BASE_URL: `bash ../../common/vllm_wrobel.sh`
 #   slayer1b-60000             Slayer 1B, training step 60000, served locally by slayer_server.py
 #                              (research/common/slayer_serving) on a CUDA GPU
 # Installs Multi-IF at the pinned commit, applies patch_api_client.py, takes the data from Hugging Face at the pinned
@@ -70,6 +71,14 @@ case "$MODEL" in
     # benchmark. The server's reasoning parser keeps the thinking out of the scored answer and of the next turn.
     GEN=(--max_new_tokens 32768 --temperature 0.6 --top_p 0.95 --seed 20261119)
     SETTINGS='{"temperature": 0.6, "top_p": 0.95, "seed": 20261119, "max_tokens_per_turn": 32768, "max_turns": 3, "trials": 1, "reasoning": true}' ;;
+  wrobel-1.7b-sft)
+    BASE_URL="${BASE_URL:-http://127.0.0.1:8000/v1}"; SERVED=wrobel
+    curl -sf "$BASE_URL/models" | grep -q '"wrobel"' || { echo "no model \"wrobel\" at $BASE_URL (start ../../common/vllm_wrobel.sh first)" >&2; exit 1; }
+    # The model card gives no Multi-IF settings; its recommended inference parameters, as in the IFEval run:
+    # greedy, repetition_penalty 1.05 (set on the server, vllm_wrobel.sh), non-thinking template, up to 4096 new
+    # tokens per turn (three turns: 12288 of the served context; the prompts fit well within 24576).
+    GEN=(--max_new_tokens 4096 --temperature 0 --top_p 1.0 --seed 20261119)
+    SETTINGS='{"temperature": 0, "repetition_penalty": 1.05, "seed": 20261119, "max_tokens_per_turn": 4096, "max_turns": 3, "trials": 1}' ;;
   slayer1b-60000)
     BASE_URL="http://127.0.0.1:8001/v1"; SERVED=slayer
     SVENV="${SLAYER_VENV:-$HERE/.venv-slayer}"
@@ -90,7 +99,7 @@ case "$MODEL" in
     curl -sf "$BASE_URL/models" | grep -q '"slayer"' || { echo "slayer_server.py did not start (out/server.log)" >&2; exit 1; }
     GEN=(--max_new_tokens 1280 --temperature 0 --top_p 1.0 --seed 20261119)
     SETTINGS='{"temperature": 0, "max_tokens_per_turn": 1280, "max_turns": 3, "trials": 1, "chat_template": false}' ;;
-  *) echo "unknown model-id: $MODEL (bielik-11b-v3.1-vllm | bielik-11b-v3.1-vllm-t0.3 | lfm3-1.7b | slayer1b-60000)" >&2; exit 2 ;;
+  *) echo "unknown model-id: $MODEL (bielik-11b-v3.1-vllm | bielik-11b-v3.1-vllm-t0.3 | lfm3-1.7b | wrobel-1.7b-sft | slayer1b-60000)" >&2; exit 2 ;;
 esac
 
 # The harness's OpenAI-compatible backend reads its endpoint and key from the environment: point both at the local

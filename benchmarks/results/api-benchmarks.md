@@ -56,7 +56,7 @@ Source: [`research/benchmarks/multi-if/`](../../research/benchmarks/multi-if/REA
 | Slayer 1B 1.09 (step 60 000) | step 60 000, raw prompt, no chat template | not run: run stopped after 2 of 3 turns (compute budget); turn 3 ran at about 10 conversations per minute | |
 | Bielik 11B v3.1 Instruct | own vLLM, chat template, own sampling (temperature 0.3) | 48.6 ± 0.4 | 13447 |
 | LFM3-1.7B | own vLLM, card settings | 89.1 ± 0.3 | 13447 |
-| Wrobel | not run | | |
+| Wrobel-1.7B-SFT | own vLLM, greedy + repetition_penalty 1.05, non-thinking template | 53.5 ± 0.4 | 13447 |
 
 ## Knowledge
 

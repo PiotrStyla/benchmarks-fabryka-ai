@@ -43,11 +43,11 @@
 <line x1="20" x2="790" y1="206" y2="206" stroke="#eef1f4"/>
 <text x="20" y="229">Multi-IF</text>
 <text x="295.0" y="229" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="multi-if" data-model="slayer1b-60000" data-rank="0">not run</text>
-<line x1="385.0" x2="425.0" y1="232" y2="232" stroke="#1f2328"/>
-<text x="405.0" y="229" text-anchor="middle" data-benchmark="multi-if" data-model="bielik-11b-v3.1-vllm-t0.3" data-rank="2">48.6</text>
+<text x="405.0" y="229" text-anchor="middle" data-benchmark="multi-if" data-model="bielik-11b-v3.1-vllm-t0.3" data-rank="3">48.6</text>
 <rect x="477.0" y="213" width="76" height="22" rx="5" fill="#fbe3e4"/>
 <text x="515.0" y="229" text-anchor="middle" font-weight="700" fill="#b3202e" data-benchmark="multi-if" data-model="lfm3-1.7b" data-rank="1">89.1</text>
-<text x="625.0" y="229" text-anchor="middle" fill="#59636e" font-size="12" data-benchmark="multi-if" data-model="" data-rank="0">not run</text>
+<line x1="605.0" x2="645.0" y1="232" y2="232" stroke="#1f2328"/>
+<text x="625.0" y="229" text-anchor="middle" data-benchmark="multi-if" data-model="wrobel-1.7b-sft" data-rank="2">53.5</text>
 <text x="735.0" y="229" text-anchor="middle" fill="#59636e" data-card="multi-if">89.1</text>
 <text x="20" y="264" font-size="13" font-weight="600" fill="#59636e">Knowledge</text>
 <line x1="20" x2="790" y1="274" y2="274" stroke="#eef1f4"/>
